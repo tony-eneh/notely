@@ -76,7 +76,7 @@ export function AudioPlayer({ audioUrl, duration, className }: AudioPlayerProps)
 
   const handleDownload = () => {
     const link = document.createElement("a");
-    link.href = audioUrl;
+    link.href = `${audioUrl}?download=1`;
     link.download = `voice-note-${Date.now()}.webm`;
     document.body.appendChild(link);
     link.click();

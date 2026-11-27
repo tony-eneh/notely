@@ -2,7 +2,7 @@
 
 ## Overview
 
-The voice notes feature allows users to record audio directly within notes, automatically transcribing speech to text using OpenAI's Whisper API. Audio files are stored in Vercel Blob storage.
+The voice notes feature allows users to record audio directly within notes, automatically transcribing speech to text using OpenAI's Whisper API. Audio files are stored in a private Cloudflare R2 bucket and served through `/api/audio/<key>`, which checks ownership and redirects to a short-lived signed URL.
 
 ## Setup Requirements
 
@@ -14,15 +14,17 @@ Add to your `.env` file:
 # Required: OpenAI API key for Whisper transcription
 OPENAI_API_KEY=sk-...
 
-# Required: Vercel Blob token for audio storage
-BLOB_READ_WRITE_TOKEN=vercel_blob_rw_...
+# Required: Cloudflare R2 for audio storage (private bucket)
+R2_ACCOUNT_ID=...
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET=notely-audio
 ```
 
-**Getting Your Blob Token:**
-1. Go to [Vercel Dashboard](https://vercel.com/dashboard)
-2. Navigate to Storage → Blob
-3. Create a new Blob store (if you don't have one)
-4. Copy the `BLOB_READ_WRITE_TOKEN`
+**Getting R2 credentials:**
+1. In the Cloudflare dashboard, go to R2 → Manage API tokens → Create API token
+2. Choose Object Read & Write, scoped to the `notely-audio` bucket
+3. Copy the Access Key ID and Secret Access Key
 
 ### 2. Database Migration
 
@@ -37,7 +39,7 @@ npx prisma migrate reset
 ### 3. Install Dependencies
 
 Dependencies are already installed in `package.json`:
-- `@vercel/blob` - Audio file storage
+- `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner` - R2 audio storage and signed URLs
 - `openai` - Whisper API integration
 
 ## How It Works
@@ -49,7 +51,7 @@ Dependencies are already installed in `package.json`:
 3. **Recording starts** with real-time waveform visualization
 4. **User can preview** the recording before transcription
 5. **Transcription is triggered** by clicking "Transcribe"
-6. **Audio uploads to Vercel Blob** and Whisper processes it
+6. **Audio uploads to R2** and Whisper processes it
 7. **Transcribed text is added** to the note content
 8. **Audio metadata is saved** with the note
 
@@ -60,7 +62,7 @@ User → MediaRecorder API → VoiceNoteRecorder Component
                                     ↓
                             /api/ai/transcribe
                                     ↓
-                        Vercel Blob ← → OpenAI Whisper
+                      Cloudflare R2 ← → OpenAI Whisper
                                     ↓
                         Transcription + Audio URL
                                     ↓
@@ -129,7 +131,7 @@ User → MediaRecorder API → VoiceNoteRecorder Component
 {
   "transcription": "Transcribed text...",
   "language": "en",
-  "audioUrl": "https://blob.vercel-storage.com/...",
+  "audioUrl": "/api/audio/voice-notes/<userId>/<timestamp>-<uuid>.webm",
   "audioSize": 1234567,
   "audioDuration": 45.2
 }
@@ -189,9 +191,9 @@ model Note {
 - **Cost:** $0.006 per minute
 - **Example:** 5-minute recording = $0.03
 
-### Vercel Blob Storage
-- **Free tier:** 500GB bandwidth/month
-- **Storage:** First 10GB free
+### Cloudflare R2 Storage
+- **Egress:** free
+- **Storage:** first 10GB/month free
 - **Audio file size:** ~100KB per minute (WebM with Opus)
 
 ### Recommendations
@@ -211,12 +213,12 @@ model Note {
 - Ensure audio file is valid format
 
 ### "Failed to upload audio"
-- Verify `BLOB_READ_WRITE_TOKEN` is set correctly
-- Check Vercel Blob store is created
+- Verify all `R2_*` variables are set correctly
+- Check the R2 token has Object Read & Write on the bucket
 - Ensure file size is under 10MB
 
 ### "Audio player not working"
-- Check `audioUrl` is accessible (CORS configured)
+- Check `/api/audio/...` returns a 302 for the note's owner (404 means the key is not under their user)
 - Verify browser supports audio format
 - Check browser console for errors
 
@@ -274,11 +276,10 @@ model Note {
 
 ## Design Decisions
 
-### Why Vercel Blob?
-- Seamless integration with Next.js
-- Automatic CDN distribution
-- Simple token-based auth
-- No separate infrastructure needed
+### Why a private R2 bucket?
+- Voice notes are personal, so nothing is publicly reachable by URL
+- Ownership is enforced by the key prefix (`voice-notes/<userId>/`)
+- S3-compatible API with free egress
 
 ### Why Whisper?
 - State-of-the-art accuracy

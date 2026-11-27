@@ -1,7 +1,8 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
-import { put } from "@vercel/blob";
+import { randomUUID } from "crypto";
 import OpenAI from "openai";
+import { AUDIO_ROUTE_PREFIX, putObject, voiceNotePrefix } from "@/lib/storage";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -58,13 +59,13 @@ export async function POST(request: Request) {
       size: audioFile.size,
     });
 
-    // Upload to Vercel Blob
-    const blob = await put(`voice-notes/${userId}/${Date.now()}-${audioFile.name}`, audioFile, {
-      access: "public",
-      addRandomSuffix: false,
-    });
+    // Upload to the private R2 bucket; the note stores the app route, not a public URL
+    const extension = audioFile.name.includes(".") ? audioFile.name.split(".").pop() : "webm";
+    const key = `${voiceNotePrefix(userId)}${Date.now()}-${randomUUID()}.${extension}`;
+    await putObject(key, new Uint8Array(await audioFile.arrayBuffer()), audioFile.type);
+    const audioUrl = `${AUDIO_ROUTE_PREFIX}${key}`;
 
-    console.log("[TRANSCRIBE] Uploaded to blob:", blob.url);
+    console.log("[TRANSCRIBE] Uploaded to R2:", key);
 
     // Transcribe with OpenAI Whisper
     // Note: Whisper API requires File or Blob, not a URL
@@ -87,7 +88,7 @@ export async function POST(request: Request) {
       success: true,
       transcription: transcription.text,
       language: (transcription as any).language || "unknown",
-      audioUrl: blob.url,
+      audioUrl,
       audioSize: audioFile.size,
       audioDuration: estimatedDuration,
     });

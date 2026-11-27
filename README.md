@@ -20,7 +20,7 @@ cp .env.example .env
 - **Clerk** (authentication): Get keys from [dashboard.clerk.com](https://dashboard.clerk.com)
 - **Supabase** (database): Get connection strings from your Supabase project
 - **OpenAI** (AI features): Get API key from [platform.openai.com](https://platform.openai.com)
-- **Vercel Blob** (voice notes): Get token from [vercel.com/dashboard/stores](https://vercel.com/dashboard/stores)
+- **Cloudflare R2** (voice notes): private `notely-audio` bucket. Create an R2 API token with Object Read & Write on it and set the `R2_*` variables (see `.env.example`)
 - **VAPID keys** (push notifications): Generate with:
   ```bash
   npx web-push generate-vapid-keys
