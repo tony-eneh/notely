@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { resolveAudioUrl } from "@/lib/audio-url";
 
 interface AudioPlayerProps {
   audioUrl: string;
@@ -13,7 +14,8 @@ interface AudioPlayerProps {
   className?: string;
 }
 
-export function AudioPlayer({ audioUrl, duration, className }: AudioPlayerProps) {
+export function AudioPlayer({ audioUrl: rawAudioUrl, duration, className }: AudioPlayerProps) {
+  const audioUrl = resolveAudioUrl(rawAudioUrl);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [totalDuration, setTotalDuration] = useState(duration || 0);

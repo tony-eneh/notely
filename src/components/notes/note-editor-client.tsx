@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { Note } from "@/types";
+import { resolveAudioUrl } from "@/lib/audio-url";
 import { VoiceNoteRecorder, AudioPlayer } from "@/components/notes";
 
 // Plate's NodeIdPlugin stamps random ids onto nodes, so a server render never
@@ -67,7 +68,8 @@ export function NoteEditorClient({ note, isNew = false }: NoteEditorClientProps)
   // (AI continuation, voice transcription) needs a remount to become visible.
   const [editorVersion, setEditorVersion] = useState(0);
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
-  const [audioUrl, setAudioUrl] = useState(note?.audioUrl || "");
+  // Legacy Blob URLs are rewritten here, so the next save stores the R2 route
+  const [audioUrl, setAudioUrl] = useState(resolveAudioUrl(note?.audioUrl || ""));
   const [audioSize, setAudioSize] = useState(note?.audioSize || undefined);
   const [audioDuration, setAudioDuration] = useState(note?.audioDuration || undefined);
   const [transcriptionStatus, setTranscriptionStatus] = useState(note?.transcriptionStatus || "none");
