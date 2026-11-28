@@ -30,7 +30,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
   {
     title: "Anywhere",
     items: [
-      { keys: ["Ctrl", "K"], label: "Search notes" },
+      { keys: ["Ctrl", "K"], label: "Search and commands" },
       { keys: ["/"], label: "Search notes" },
       { keys: ["C"], label: "New note" },
       { keys: ["Ctrl", "Alt", "N"], label: "New note" },
