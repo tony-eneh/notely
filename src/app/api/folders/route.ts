@@ -16,14 +16,14 @@ export async function GET() {
       where: { userId, parentId: null },
       include: {
         children: {
-          orderBy: { name: "asc" },
+          orderBy: [{ position: "asc" }, { name: "asc" }],
           include: {
             _count: { select: { notes: { where: { isArchived: false, deletedAt: null } } } },
           },
         },
         _count: { select: { notes: { where: { isArchived: false, deletedAt: null } } } },
       },
-      orderBy: { name: "asc" },
+      orderBy: [{ position: "asc" }, { name: "asc" }],
     });
 
     return NextResponse.json(folders);
@@ -81,8 +81,17 @@ export async function POST(request: Request) {
       }
     }
 
+    // A new collection goes after its siblings, which matters once they
+    // have been put in a hand-picked order.
+    const last = await db.folder.findFirst({
+      where: { userId, parentId },
+      orderBy: { position: "desc" },
+      select: { position: true },
+    });
+
     const folder = await db.folder.create({
       data: {
+        position: last ? last.position + 1 : 0,
         name,
         userId,
         parentId,

@@ -28,7 +28,7 @@ export default async function DashboardLayout({
       },
       include: {
         children: {
-          orderBy: { name: "asc" },
+          orderBy: [{ position: "asc" }, { name: "asc" }],
           include: {
             _count: { select: { notes: { where: { isArchived: false, deletedAt: null } } } },
           },
@@ -37,9 +37,8 @@ export default async function DashboardLayout({
         // they don't count either.
         _count: { select: { notes: { where: { isArchived: false, deletedAt: null } } } },
       },
-      orderBy: {
-        name: "asc",
-      },
+      // Hand-set order first; untouched collections stay alphabetical.
+      orderBy: [{ position: "asc" }, { name: "asc" }],
     });
   } catch {
     // Database not initialized yet, continue with empty folders

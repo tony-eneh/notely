@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { UserButton, useUser } from "@clerk/nextjs";
@@ -55,6 +55,8 @@ import {
 
 // Drop target key for "All Notes", which takes a note out of its collection.
 const UNFILED = "__unfiled__";
+// Drag payload for reordering collections in the sidebar.
+const FOLDER_DRAG_TYPE = "application/x-notely-folder";
 
 const mainNavItems = [
   { title: "All Notes", href: "/notes", icon: FileText, filter: null },
@@ -158,6 +160,80 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
       }
     },
   });
+
+  // Drag a collection onto a sibling: dragged up it goes before that one,
+  // dragged down it goes after (so any slot, including the last, works).
+  const draggingFolder = useRef<{ id: string; parentId: string | null } | null>(null);
+  const [reorderTarget, setReorderTarget] = useState<string | null>(null);
+
+  const reorder = async (siblings: Folder[], draggedId: string, targetId: string) => {
+    const original = siblings.map((s) => s.id);
+    const movingDown = original.indexOf(draggedId) < original.indexOf(targetId);
+    const ids = original.filter((id) => id !== draggedId);
+    const at = ids.indexOf(targetId);
+    ids.splice(at === -1 ? ids.length : movingDown ? at + 1 : at, 0, draggedId);
+    try {
+      const response = await fetch("/api/folders/reorder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      if (!response.ok) throw new Error();
+      router.refresh();
+    } catch {
+      toast({ title: "Couldn't reorder collections", variant: "destructive" });
+    }
+  };
+
+  /** Note drops (move into) and collection drags (reorder) on one row. */
+  const folderRowProps = (folder: Folder, siblings: Folder[]) => {
+    const notes = dropProps(folder.id, folder.name);
+    const isFolderDrag = (e: React.DragEvent) => e.dataTransfer.types.includes(FOLDER_DRAG_TYPE);
+    const sameLevel = () =>
+      Boolean(
+        draggingFolder.current &&
+          draggingFolder.current.id !== folder.id &&
+          draggingFolder.current.parentId === (folder.parentId ?? null)
+      );
+    return {
+      draggable: true,
+      onDragStart: (e: React.DragEvent) => {
+        e.stopPropagation();
+        e.dataTransfer.setData(FOLDER_DRAG_TYPE, folder.id);
+        e.dataTransfer.effectAllowed = "move";
+        draggingFolder.current = { id: folder.id, parentId: folder.parentId ?? null };
+      },
+      onDragEnd: () => {
+        draggingFolder.current = null;
+        setReorderTarget(null);
+      },
+      onDragOver: (e: React.DragEvent) => {
+        if (!isFolderDrag(e)) return notes.onDragOver(e);
+        if (!sameLevel()) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        if (reorderTarget !== folder.id) setReorderTarget(folder.id);
+      },
+      onDragLeave: (e: React.DragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setReorderTarget((current) => (current === folder.id ? null : current));
+        }
+        notes.onDragLeave(e);
+      },
+      onDrop: (e: React.DragEvent) => {
+        if (!isFolderDrag(e)) return void notes.onDrop(e);
+        e.preventDefault();
+        const dragged = draggingFolder.current;
+        const ok = sameLevel();
+        setReorderTarget(null);
+        draggingFolder.current = null;
+        if (dragged && ok) void reorder(siblings, dragged.id, folder.id);
+      },
+    };
+  };
+
+  const reorderHighlight = (targetId: string) =>
+    reorderTarget === targetId && "ring-1 ring-sidebar-primary/60";
 
   const dropHighlight = (targetId: string) =>
     dropTarget === targetId && "ring-2 ring-sidebar-primary/60 bg-sidebar-accent";
@@ -320,9 +396,10 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                       <div
                         className={cn(
                           "group/folder flex items-center gap-0.5 rounded-md transition-colors",
-                          dropHighlight(folder.id)
+                          dropHighlight(folder.id),
+                          reorderHighlight(folder.id)
                         )}
-                        {...dropProps(folder.id, folder.name)}
+                        {...folderRowProps(folder, folders)}
                       >
                       {folder.children && folder.children.length > 0 ? (
                         <button
@@ -373,8 +450,8 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                               {folder.children.map((child) => (
                                 <SidebarMenuSubItem
                                   key={child.id}
-                                  className="group/folder flex items-center"
-                                  {...dropProps(child.id, child.name)}
+                                  className={cn("group/folder flex items-center rounded-md", reorderHighlight(child.id))}
+                                  {...folderRowProps(child, folder.children ?? [])}
                                 >
                                   <SidebarMenuSubButton
                                     asChild
