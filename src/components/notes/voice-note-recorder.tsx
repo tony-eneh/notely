@@ -28,6 +28,13 @@ export function VoiceNoteRecorder({
   onCancel,
 }: VoiceNoteRecorderProps) {
   const [state, setState] = useState<RecorderState>("idle");
+  // Remove ums, false starts and repeats from the transcript (on by default,
+  // remembered in this browser).
+  const [tidy, setTidy] = useState(true);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of a stored preference
+    if (localStorage.getItem("notely-tidy-transcript") === "0") setTidy(false);
+  }, []);
   const [duration, setDuration] = useState(0);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string>("");
@@ -227,6 +234,7 @@ export function VoiceNoteRecorder({
       const extension = mimeTypeRef.current.includes("mp4") ? "m4a" : "webm";
       formData.append("audio", audioBlob, `voice-note-${Date.now()}.${extension}`);
       formData.append("duration", String(elapsedRef.current));
+      if (tidy) formData.append("tidy", "1");
 
       const response = await fetch("/api/ai/transcribe", {
         method: "POST",
@@ -439,6 +447,21 @@ export function VoiceNoteRecorder({
             )}
           </AnimatePresence>
         </div>
+
+        {(state === "stopped" || state === "idle") && (
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={tidy}
+              onChange={(e) => {
+                setTidy(e.target.checked);
+                localStorage.setItem("notely-tidy-transcript", e.target.checked ? "1" : "0");
+              }}
+              className="h-3.5 w-3.5 accent-primary"
+            />
+            Tidy the transcript (remove ums, false starts and repeats)
+          </label>
+        )}
 
         {/* Duration Warning */}
         {state === "recording" && duration > 540 && (

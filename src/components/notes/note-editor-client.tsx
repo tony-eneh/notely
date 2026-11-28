@@ -637,6 +637,18 @@ export function NoteEditorClient({
     // Add transcription to content (remounts the editor so it shows up)
     appendBlocks(data.transcription);
 
+    // An untitled note gets a title from what was said.
+    if (!title.trim() && data.transcription.trim()) {
+      aiAssist<{ title: string }>("title", { text: data.transcription })
+        .then(({ title: suggested }) => {
+          if (suggested) {
+            setTitle((current) => current || suggested);
+            markDirty();
+          }
+        })
+        .catch(() => undefined);
+    }
+
     // Close recorder
     setShowVoiceRecorder(false);
     

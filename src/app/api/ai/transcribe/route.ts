@@ -4,6 +4,28 @@ import { randomUUID } from "crypto";
 import OpenAI from "openai";
 import { AUDIO_ROUTE_PREFIX, deleteObject, putObject, voiceNotePrefix } from "@/lib/storage";
 import { consumeAiQuota } from "@/lib/ai-quota";
+import { generateText } from "ai";
+import { defaultModel } from "@/lib/ai";
+
+/**
+ * Removes filler words, false starts and repeats from a spoken transcript,
+ * keeping the speaker's words and meaning. Falls back to the raw text.
+ */
+async function tidyTranscript(text: string): Promise<string> {
+  if (text.trim().split(/\s+/).length < 8) return text;
+  try {
+    const { text: tidy } = await generateText({
+      model: defaultModel,
+      system:
+        "You clean up a voice-note transcript. Remove filler words (um, uh, like, you know), false starts and accidental repetitions, fix punctuation, and break it into paragraphs where the topic changes. Keep the speaker's own words, meaning and language. Do not summarise, add or reorder anything. Return only the cleaned transcript.",
+      prompt: text,
+    });
+    return tidy.trim() || text;
+  } catch (error) {
+    console.error("[TRANSCRIBE] tidy failed, keeping the raw transcript", error);
+    return text;
+  }
+}
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -105,12 +127,16 @@ export async function POST(request: Request) {
           ? Math.min(clientDuration, 60 * 60)
           : null;
 
+    const tidy = formData.get("tidy") === "1";
+    const text = tidy ? await tidyTranscript(transcription.text) : transcription.text;
+
     // From here the client owns the file through the note it saves.
     uploadedKey = null;
 
     return NextResponse.json({
       success: true,
-      transcription: transcription.text,
+      transcription: text,
+      rawTranscription: transcription.text,
       language: details.language || "unknown",
       audioUrl,
       audioSize: audioFile.size,
