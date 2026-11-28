@@ -12,6 +12,9 @@ import {
   Sparkles,
   Wand2,
   FileText,
+  Heading,
+  ListChecks,
+  Tags,
   FolderClosed,
 } from "lucide-react";
 import Link from "next/link";
@@ -32,6 +35,7 @@ import { lastListUrl } from "@/lib/last-list";
 import { extractPlainText, summarySourceHash } from "@/lib/content";
 import { exportFileName, plateToMarkdown } from "@/lib/markdown";
 import { downloadText } from "@/lib/download";
+import { aiAssist } from "@/lib/ai-assist";
 import { VoiceNoteRecorder, AudioPlayer } from "@/components/notes";
 import { useFolders } from "@/components/folders/folders-context";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -82,7 +86,7 @@ export function NoteEditorClient({
 }: NoteEditorClientProps) {
   const router = useRouter();
   const { toast } = useToast();
-  const { byId: foldersById } = useFolders();
+  const { byId: foldersById, tags: knownTags } = useFolders();
   const [folderId, setFolderId] = useState<string | null>(
     note?.folderId ?? initialFolderId ?? null
   );
@@ -364,6 +368,59 @@ export function NoteEditorClient({
     toast({ title: "Version restored" });
   };
 
+  // Smaller AI helpers from the AI menu. One runs at a time.
+  const [aiTask, setAiTask] = useState<"title" | "actions" | "tags" | null>(null);
+  const runAiTask = async (task: "title" | "actions" | "tags") => {
+    if (!plainText.trim()) {
+      toast({ title: "Write something first", variant: "destructive" });
+      return;
+    }
+    setAiTask(task);
+    try {
+      if (task === "title") {
+        const { title: suggested } = await aiAssist<{ title: string }>("title", { text: plainText });
+        if (suggested) {
+          setTitle(suggested);
+          markDirty();
+          toast({ title: "Title suggested", description: suggested });
+        }
+      } else if (task === "actions") {
+        const { items } = await aiAssist<{ items: string[] }>("actions", { text: plainText });
+        if (!items.length) {
+          toast({ title: "No action items found" });
+        } else if (editorHandle.current) {
+          editorHandle.current.insertBlocks(
+            [
+              { type: "h3", children: [{ text: "Action items" }] },
+              ...items.map((text) => ({ type: "action_item", checked: false, children: [{ text }] })),
+            ],
+            "end"
+          );
+          toast({ title: `Added ${items.length} action ${items.length === 1 ? "item" : "items"}` });
+        }
+      } else {
+        const { tags: suggested } = await aiAssist<{ tags: string[] }>("tags", {
+          text: `${title}\n${plainText}`,
+          existing: knownTags.map((t) => t.name),
+        });
+        const fresh = suggested.filter((t) => !tags.includes(t));
+        if (!fresh.length) toast({ title: "No new tags to suggest" });
+        else {
+          await handleTagsChange([...tags, ...fresh].slice(0, 20));
+          toast({ title: "Tags added", description: fresh.map((t) => `#${t}`).join(" ") });
+        }
+      }
+    } catch (error) {
+      toast({
+        title: "The AI couldn't help this time",
+        description: error instanceof Error ? error.message : undefined,
+        variant: "destructive",
+      });
+    } finally {
+      setAiTask(null);
+    }
+  };
+
   const toggleFavoriteFromKeyboard = async () => {
     if (!noteId) return;
     const next = !isFavorite;
@@ -643,9 +700,9 @@ export function NoteEditorClient({
                 variant="outline"
                 size="sm"
                 className="h-8 text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
-                disabled={isCompleting || isSummarizing}
+                disabled={isCompleting || isSummarizing || aiTask !== null}
               >
-                {isCompleting || isSummarizing ? (
+                {isCompleting || isSummarizing || aiTask !== null ? (
                   <Loader2 className="mr-2 h-3 w-3 animate-spin" />
                 ) : (
                   <Sparkles className="mr-2 h-3 w-3" />
@@ -661,6 +718,21 @@ export function NoteEditorClient({
               <DropdownMenuItem onClick={handleAiSummarize} disabled={isSummarizing}>
                 <FileText className="mr-2 h-4 w-4" />
                 {isSummarizing ? "Summarizing..." : "Summarize note"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runAiTask("title")} disabled={aiTask !== null}>
+                <Heading className="mr-2 h-4 w-4" />
+                {aiTask === "title" ? "Thinking..." : "Suggest a title"}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runAiTask("actions")} disabled={aiTask !== null}>
+                <ListChecks className="mr-2 h-4 w-4" />
+                {aiTask === "actions" ? "Finding tasks..." : "Extract action items"}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => runAiTask("tags")}
+                disabled={aiTask !== null || !noteId}
+              >
+                <Tags className="mr-2 h-4 w-4" />
+                {aiTask === "tags" ? "Thinking..." : "Suggest tags"}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
