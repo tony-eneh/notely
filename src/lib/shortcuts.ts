@@ -53,6 +53,8 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["P"], label: "Pin / unpin" },
       { keys: ["E"], label: "Archive / unarchive" },
       { keys: ["Delete"], label: "Move to Trash (with undo)" },
+      { keys: ["X"], label: "Select for bulk actions" },
+      { keys: ["Esc"], label: "Clear the selection" },
     ],
   },
   {

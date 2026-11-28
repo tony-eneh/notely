@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { isOverlayOpen, isTypingTarget } from "@/lib/shortcuts";
 import { AnimatePresence, motion } from "motion/react";
@@ -9,6 +9,7 @@ import Link from "next/link";
 
 import { Note } from "@/types";
 import { NoteCard } from "./note-card";
+import { BulkActionsBar } from "./bulk-actions-bar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -96,6 +97,35 @@ export function NoteList({
   const selectedIndex = Math.min(selected, notes.length - 1);
   const selectedNote = selectedIndex >= 0 ? notes[selectedIndex] : undefined;
 
+  // Multi-select for bulk actions. Ids no longer in the list drop out.
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(() => new Set());
+  const checked = notes.filter((n) => checkedIds.has(n.id)).map((n) => n.id);
+  const selectionMode = checked.length > 0;
+  const rangeAnchor = useRef<number | null>(null);
+  const toggleChecked = (index: number, extendRange: boolean) => {
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      const id = notes[index].id;
+      if (extendRange && rangeAnchor.current !== null) {
+        // Shift-click selects everything between the last click and this one.
+        const [from, to] = [rangeAnchor.current, index].sort((a, b) => a - b);
+        for (let i = from; i <= to; i++) next.add(notes[i].id);
+      } else if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+    rangeAnchor.current = index;
+  };
+  const clearChecked = () => {
+    setCheckedIds(new Set());
+    rangeAnchor.current = null;
+  };
+  const bulkKind =
+    emptyVariant === "archive" ? "archive" : emptyVariant === "trash" ? "trash" : "other";
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -113,8 +143,26 @@ export function NoteList({
       // A trashed note can only be opened, restored or deleted for good.
       const editable = Boolean(selectedNote && !selectedNote.deletedAt);
 
+      if (e.key === "Escape" && checkedIds.size > 0) {
+        e.preventDefault();
+        setCheckedIds(new Set());
+        return;
+      }
+
       switch (e.key) {
         // Arrow keys are left alone so they keep scrolling the page.
+        case "x":
+          if (selectedNote) {
+            e.preventDefault();
+            const id = selectedNote.id;
+            setCheckedIds((prev) => {
+              const next = new Set(prev);
+              if (next.has(id)) next.delete(id);
+              else next.add(id);
+              return next;
+            });
+          }
+          break;
         case "j":
           move(1);
           break;
@@ -158,7 +206,7 @@ export function NoteList({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [notes, selectedIndex, selectedNote, router, onFavorite, onArchive, onDelete, onPin]);
+  }, [notes, selectedIndex, selectedNote, checkedIds, router, onFavorite, onArchive, onDelete, onPin]);
 
   // Server-rendered defaults; corrected on mount so hydration matches.
   const [isOnline, setIsOnline] = useState(true);
@@ -302,11 +350,20 @@ export function NoteList({
                 onPin={onPin}
                 onRestore={onRestore}
                 compact={view === "list"}
+                checked={checkedIds.has(note.id)}
+                selectionMode={selectionMode}
+                onToggleChecked={(shift) => toggleChecked(index, shift)}
               />
             </motion.div>
           ))}
         </AnimatePresence>
       </div>
+
+      <AnimatePresence>
+        {selectionMode && (
+          <BulkActionsBar ids={checked} kind={bulkKind} onClear={clearChecked} />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

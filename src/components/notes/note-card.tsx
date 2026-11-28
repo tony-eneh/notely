@@ -2,7 +2,19 @@
 
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
-import { Star, MoreHorizontal, Trash2, Archive, FolderOpen, Copy, Pin, PinOff, RotateCcw } from "lucide-react";
+import {
+  Star,
+  MoreHorizontal,
+  Trash2,
+  Archive,
+  FolderOpen,
+  Copy,
+  Pin,
+  PinOff,
+  RotateCcw,
+  Check,
+  CheckSquare,
+} from "lucide-react";
 import { MoveToSubmenu } from "@/components/folders/move-to-menu";
 import { Highlight, previewAround } from "./highlight";
 import { NOTE_DRAG_TYPE } from "@/components/folders/folders-context";
@@ -32,6 +44,10 @@ interface NoteCardProps {
   onRestore?: (id: string) => void;
   /** List view: a one-line preview. */
   compact?: boolean;
+  /** Multi-select: whether this card is ticked, and whether any card is. */
+  checked?: boolean;
+  selectionMode?: boolean;
+  onToggleChecked?: (extendRange: boolean) => void;
   /** Highlighted by keyboard navigation in the list. */
   selected?: boolean;
   /** Text search term to mark in the title and preview. */
@@ -48,6 +64,9 @@ export function NoteCard({
   onPin,
   onRestore,
   compact,
+  checked = false,
+  selectionMode = false,
+  onToggleChecked,
   selected,
   highlight,
 }: NoteCardProps) {
@@ -67,13 +86,44 @@ export function NoteCard({
           e.dataTransfer.effectAllowed = "move";
         }}
       >
-      <Link href={`/notes/${note.id}`}>
+      <Link
+        href={`/notes/${note.id}`}
+        onClick={(e) => {
+          // While selecting, a click (or shift-click) ticks the card instead
+          // of opening it.
+          if (selectionMode && onToggleChecked) {
+            e.preventDefault();
+            onToggleChecked(e.shiftKey);
+          }
+        }}
+      >
         <Card
           className={cn(
             "card-paper group relative overflow-hidden transition-all duration-300 hover:shadow-lg border-border/50 hover:border-primary/20",
-            selected && "ring-2 ring-primary/60 border-primary/30"
+            selected && "ring-2 ring-primary/60 border-primary/30",
+            checked && "ring-2 ring-primary border-primary/40 bg-primary/5"
           )}
         >
+          {onToggleChecked && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={checked}
+              aria-label={checked ? "Deselect note" : "Select note"}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onToggleChecked(e.shiftKey);
+              }}
+              className={cn(
+                "absolute left-1 top-1 z-10 flex h-4 w-4 items-center justify-center rounded border bg-background transition-opacity",
+                checked ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                selectionMode ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+              )}
+            >
+              {checked && <Check className="h-3 w-3" />}
+            </button>
+          )}
           {/* Accent Line on Hover */}
           <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-primary/0 via-primary to-primary/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
           
@@ -150,6 +200,12 @@ export function NoteCard({
                       >
                         {note.isPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
                         {note.isPinned ? "Unpin" : "Pin to top"}
+                      </DropdownMenuItem>
+                    )}
+                    {onToggleChecked && (
+                      <DropdownMenuItem onClick={() => onToggleChecked(false)} className="gap-2">
+                        <CheckSquare className="h-4 w-4" />
+                        {checked ? "Deselect" : "Select"}
                       </DropdownMenuItem>
                     )}
                     {onDuplicate && (
