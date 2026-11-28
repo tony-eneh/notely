@@ -386,12 +386,12 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
     transcription: string;
     audioUrl: string;
     audioSize: number;
-    audioDuration: number;
+    audioDuration: number | null;
   }) => {
     // Update state with audio data
     setAudioUrl(data.audioUrl);
     setAudioSize(data.audioSize);
-    setAudioDuration(data.audioDuration);
+    setAudioDuration(data.audioDuration ?? undefined);
     setTranscriptionStatus("completed");
     markDirty();
     

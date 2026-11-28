@@ -13,12 +13,15 @@ interface VoiceNoteRecorderProps {
     transcription: string;
     audioUrl: string;
     audioSize: number;
-    audioDuration: number;
+    audioDuration: number | null;
   }) => void;
   onCancel: () => void;
 }
 
 type RecorderState = "idle" | "recording" | "stopped" | "transcribing";
+
+// Vercel functions reject request bodies over 4.5MB before our code runs.
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 export function VoiceNoteRecorder({
   onTranscriptionComplete,
@@ -42,6 +45,10 @@ export function VoiceNoteRecorder({
   const { toast } = useToast();
 
   const MAX_DURATION = 600; // 10 minutes in seconds
+  // Real elapsed time, measured from the clock rather than counted ticks.
+  const startedAtRef = useRef(0);
+  const elapsedRef = useRef(0);
+  const mimeTypeRef = useRef("audio/webm");
 
   useEffect(() => {
     return () => {
@@ -90,8 +97,15 @@ export function VoiceNoteRecorder({
       const mimeType = MediaRecorder.isTypeSupported("audio/webm")
         ? "audio/webm"
         : "audio/mp4";
+      mimeTypeRef.current = mimeType;
 
-      const mediaRecorder = new MediaRecorder(stream, { mimeType });
+      // Speech needs far less than the ~128kbps browsers default to, and the
+      // upload has to fit in a serverless request body: at 32kbps ten
+      // minutes is about 2.4MB.
+      const mediaRecorder = new MediaRecorder(stream, {
+        mimeType,
+        audioBitsPerSecond: 32_000,
+      });
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
 
@@ -115,20 +129,21 @@ export function VoiceNoteRecorder({
       setState("recording");
       visualizeAudio(stream);
 
-      // Start timer
+      // Start timer. This closure outlives the render that created it, so it
+      // must not read React state: stopRecording() checks the recorder itself.
+      startedAtRef.current = Date.now();
+      elapsedRef.current = 0;
       timerRef.current = setInterval(() => {
-        setDuration((prev) => {
-          if (prev >= MAX_DURATION) {
-            stopRecording();
-            toast({
-              title: "Recording stopped",
-              description: "Maximum duration of 10 minutes reached.",
-            });
-            return MAX_DURATION;
-          }
-          return prev + 1;
-        });
-      }, 1000);
+        const elapsed = (Date.now() - startedAtRef.current) / 1000;
+        setDuration(Math.min(MAX_DURATION, Math.floor(elapsed)));
+        if (elapsed >= MAX_DURATION) {
+          stopRecording();
+          toast({
+            title: "Recording stopped",
+            description: "Maximum duration of 10 minutes reached.",
+          });
+        }
+      }, 250);
     } catch (error) {
       console.error("Error accessing microphone:", error);
       toast({
@@ -140,8 +155,13 @@ export function VoiceNoteRecorder({
   };
 
   const stopRecording = () => {
-    if (mediaRecorderRef.current && state === "recording") {
+    if (mediaRecorderRef.current?.state === "recording") {
       mediaRecorderRef.current.stop();
+      elapsedRef.current = Math.min(
+        MAX_DURATION,
+        (Date.now() - startedAtRef.current) / 1000
+      );
+      setDuration(Math.floor(elapsedRef.current));
       setState("stopped");
 
       if (timerRef.current) {
@@ -189,11 +209,24 @@ export function VoiceNoteRecorder({
   const transcribeAudio = async () => {
     if (!audioBlob) return;
 
+    if (audioBlob.size > MAX_UPLOAD_BYTES) {
+      toast({
+        title: "Recording too large",
+        description: `It is ${(audioBlob.size / 1024 / 1024).toFixed(1)}MB; the limit is ${MAX_UPLOAD_BYTES / 1024 / 1024}MB. Try a shorter recording.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
     setState("transcribing");
 
     try {
       const formData = new FormData();
-      formData.append("audio", audioBlob, `voice-note-${Date.now()}.webm`);
+      // Whisper reads the format from the file extension, so it has to match
+      // what was actually recorded (Safari records MP4, not WebM).
+      const extension = mimeTypeRef.current.includes("mp4") ? "m4a" : "webm";
+      formData.append("audio", audioBlob, `voice-note-${Date.now()}.${extension}`);
+      formData.append("duration", String(elapsedRef.current));
 
       const response = await fetch("/api/ai/transcribe", {
         method: "POST",
