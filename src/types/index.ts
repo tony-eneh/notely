@@ -16,6 +16,8 @@ export interface Note {
   folderId: string | null;
   isFavorite: boolean;
   isPinned?: boolean;
+  /** Public read-only link token; null when not shared. */
+  shareToken?: string | null;
   /** Set while the note is in the Trash. */
   deletedAt?: Date | string | null;
   isArchived: boolean;

@@ -47,6 +47,7 @@ model Note {
   isFavorite Boolean  @default(false)
   isPinned   Boolean  @default(false) // Listed first in every view
   deletedAt  DateTime? // In the Trash since; purged after 30 days
+  shareToken String?   @unique // Public read-only link /s/<token>; null = not shared
   isArchived Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt

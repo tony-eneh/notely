@@ -39,6 +39,7 @@ import { MoveToMenuItems } from "@/components/folders/move-to-menu";
 import { SaveStatus, useNoteAutosave } from "@/hooks/use-note-autosave";
 import { NoteActionsMenu } from "./note-actions-menu";
 import { TagInput } from "./tag-input";
+import { ShareButton } from "./share-dialog";
 import { NOTE_TEMPLATES, type NoteTemplate } from "@/lib/templates";
 import type { PlateEditorHandle } from "@/components/editor/plate-editor";
 
@@ -130,6 +131,7 @@ export function NoteEditorClient({
   const [isArchived, setIsArchived] = useState(note?.isArchived ?? false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isTrashed, setIsTrashed] = useState(Boolean(note?.deletedAt));
+  const [shareToken, setShareToken] = useState<string | null>(note?.shareToken ?? null);
   const restoreFromTrash = async () => {
     if (!noteId) return;
     try {
@@ -665,6 +667,11 @@ export function NoteEditorClient({
               </>
             )}
           </Button>
+          <ShareButton
+            noteId={isTrashed ? undefined : noteId}
+            shareToken={shareToken}
+            onShareTokenChange={setShareToken}
+          />
           <Button
             variant="ghost"
             size="icon"

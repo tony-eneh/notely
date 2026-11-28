@@ -1,0 +1,106 @@
+import { Fragment } from "react";
+
+// Read-only rendering of Plate JSON on the server (the shared-note page),
+// without loading the editor. Unknown node types fall back to their text.
+
+type Leaf = {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+  code?: boolean;
+};
+type Element = { type?: string; children?: unknown[]; url?: string; checked?: boolean };
+
+const isLeaf = (n: unknown): n is Leaf =>
+  !!n && typeof n === "object" && typeof (n as Leaf).text === "string";
+
+/** Only http(s) and mailto links are rendered as links. */
+function safeHref(url: unknown): string | undefined {
+  if (typeof url !== "string") return undefined;
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "http:" || protocol === "https:" || protocol === "mailto:" ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function renderLeaf(leaf: Leaf, key: number) {
+  let node: React.ReactNode = leaf.text;
+  if (leaf.code) node = <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.9em]">{node}</code>;
+  if (leaf.bold) node = <strong>{node}</strong>;
+  if (leaf.italic) node = <em>{node}</em>;
+  if (leaf.underline) node = <u>{node}</u>;
+  if (leaf.strikethrough) node = <s>{node}</s>;
+  return <Fragment key={key}>{node}</Fragment>;
+}
+
+function renderChildren(children: unknown[] | undefined): React.ReactNode {
+  return (children ?? []).map((child, i) => renderNode(child, i));
+}
+
+function renderNode(node: unknown, key: number): React.ReactNode {
+  if (isLeaf(node)) return renderLeaf(node, key);
+  if (!node || typeof node !== "object") return null;
+  const el = node as Element;
+  const children = renderChildren(el.children);
+
+  switch (el.type) {
+    case "h1":
+      return <h1 key={key} className="mt-8 mb-2 font-display text-3xl font-semibold">{children}</h1>;
+    case "h2":
+      return <h2 key={key} className="mt-6 mb-2 font-display text-2xl font-semibold">{children}</h2>;
+    case "h3":
+      return <h3 key={key} className="mt-5 mb-1 text-xl font-semibold">{children}</h3>;
+    case "blockquote":
+      return (
+        <blockquote key={key} className="my-3 border-l-4 border-primary/40 pl-4 italic text-muted-foreground">
+          {children}
+        </blockquote>
+      );
+    case "code_block":
+      return (
+        <pre key={key} className="my-3 overflow-x-auto rounded-lg bg-muted p-4 font-mono text-sm">
+          {(el.children ?? []).map((line, i) => (
+            <div key={i}>{renderChildren((line as Element).children)}</div>
+          ))}
+        </pre>
+      );
+    case "hr":
+      return <hr key={key} className="my-6 border-border" />;
+    case "ul":
+      return <ul key={key} className="my-2 list-disc pl-6">{children}</ul>;
+    case "ol":
+      return <ol key={key} className="my-2 list-decimal pl-6">{children}</ol>;
+    case "li":
+      return <li key={key} className="my-0.5">{children}</li>;
+    case "lic":
+      return <Fragment key={key}>{children}</Fragment>;
+    case "action_item":
+      return (
+        <div key={key} className="my-1 flex items-start gap-2">
+          <input type="checkbox" checked={Boolean(el.checked)} readOnly disabled className="mt-1.5 h-4 w-4" />
+          <span className={el.checked ? "text-muted-foreground line-through" : undefined}>{children}</span>
+        </div>
+      );
+    case "a": {
+      const href = safeHref(el.url);
+      return href ? (
+        <a key={key} href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-primary underline underline-offset-2">
+          {children}
+        </a>
+      ) : (
+        <Fragment key={key}>{children}</Fragment>
+      );
+    }
+    default:
+      return <p key={key} className="my-2 leading-relaxed">{children}</p>;
+  }
+}
+
+export function NoteRenderer({ content }: { content: unknown }) {
+  const blocks = Array.isArray(content) ? content : [];
+  return <div className="text-[16px] leading-[1.6] text-foreground">{blocks.map(renderNode)}</div>;
+}
