@@ -107,10 +107,10 @@ export function NoteEditorClient({
   const editorHandle = useRef<PlateEditorHandle | null>(null);
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(startRecording);
   // Legacy Blob URLs are rewritten here, so the next save stores the R2 route
-  const [audioUrl, setAudioUrl] = useState(resolveAudioUrl(note?.audioUrl || ""));
-  const [audioSize, setAudioSize] = useState(note?.audioSize || undefined);
-  const [audioDuration, setAudioDuration] = useState(note?.audioDuration || undefined);
-  const [transcriptionStatus, setTranscriptionStatus] = useState(note?.transcriptionStatus || "none");
+  const [audioUrl] = useState(resolveAudioUrl(note?.audioUrl || ""));
+  const [audioSize] = useState(note?.audioSize || undefined);
+  const [audioDuration] = useState(note?.audioDuration || undefined);
+  const [transcriptionStatus] = useState(note?.transcriptionStatus || "none");
   // Both start at the server-rendered value and are corrected in an effect;
   // reading navigator/localStorage during render would desync hydration.
   const [isOnline, setIsOnline] = useState(true);
@@ -664,17 +664,8 @@ export function NoteEditorClient({
 
   // A note holds one recording, and a new one replaces it (the server then
   // deletes the old file), so ask first.
-  const openVoiceRecorder = () => {
-    if (
-      audioUrl &&
-      !window.confirm(
-        "This note already has a voice recording. Recording again will replace it (the transcript stays). Continue?"
-      )
-    ) {
-      return;
-    }
-    setShowVoiceRecorder(true);
-  };
+  // Each recording is added as its own block, so nothing is replaced.
+  const openVoiceRecorder = () => setShowVoiceRecorder(true);
 
   useEffect(() => {
     shortcutHandlers.current = {
@@ -692,15 +683,34 @@ export function NoteEditorClient({
     audioSize: number;
     audioDuration: number | null;
   }) => {
-    // Update state with audio data
-    setAudioUrl(data.audioUrl);
-    setAudioSize(data.audioSize);
-    setAudioDuration(data.audioDuration ?? undefined);
-    setTranscriptionStatus("completed");
-    markDirty();
-    
-    // Add transcription to content (remounts the editor so it shows up)
-    appendBlocks(data.transcription);
+    // The recording goes into the note as a block, followed by its
+    // transcript, so a note can hold any number of recordings.
+    const transcript = data.transcription
+      .split(/\n{2,}/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean)
+      .map((paragraph) => ({ type: "p", children: [{ text: paragraph }] }));
+    const blocks = [
+      {
+        type: "audio",
+        url: data.audioUrl,
+        size: data.audioSize,
+        duration: data.audioDuration,
+        children: [{ text: "" }],
+      },
+      ...transcript,
+    ];
+    if (editorHandle.current) {
+      editorHandle.current.insertBlocks(blocks, "end");
+    } else {
+      setContent((prev) => {
+        const next = [...prev, ...blocks];
+        lastContentJson.current = JSON.stringify(next);
+        return next;
+      });
+      setEditorVersion((v) => v + 1);
+      markDirty();
+    }
 
     // An untitled note gets a title from what was said.
     if (!title.trim() && data.transcription.trim()) {
@@ -716,7 +726,7 @@ export function NoteEditorClient({
 
     // Close recorder
     setShowVoiceRecorder(false);
-    
+
     toast({
       title: "Voice note added",
       description: "Your recording has been transcribed and added to the note.",
@@ -829,8 +839,8 @@ export function NoteEditorClient({
             <Mic className="mr-2 h-3 w-3" />
             <span className="hidden sm:inline">Voice Note</span>
           </Button>
-          <Button 
-            onClick={handleSave} 
+          <Button
+            onClick={handleSave}
             disabled={status === "saving"}
             size="sm"
             className="h-8"

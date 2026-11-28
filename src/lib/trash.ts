@@ -1,31 +1,48 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { IMAGE_ROUTE_PREFIX, deleteNoteAudio, deleteObject, imagePrefix } from "@/lib/storage";
+import {
+  AUDIO_ROUTE_PREFIX,
+  IMAGE_ROUTE_PREFIX,
+  deleteNoteAudio,
+  deleteObject,
+  imagePrefix,
+  voiceNotePrefix,
+} from "@/lib/storage";
 
-/** R2 keys of the user's uploaded images referenced in a note's content. */
-function imageKeys(content: unknown, userId: string, out = new Set<string>()): Set<string> {
+/**
+ * R2 keys of the user's files referenced from a note's content: uploaded
+ * images (img blocks) and voice recordings (audio blocks). Returned with
+ * the app path that refers to each, for the still-in-use check.
+ */
+function fileKeys(content: unknown, userId: string, out = new Map<string, string>()): Map<string, string> {
   if (Array.isArray(content)) {
-    for (const node of content) imageKeys(node, userId, out);
+    for (const node of content) fileKeys(node, userId, out);
   } else if (content && typeof content === "object") {
     const node = content as { type?: string; url?: unknown; children?: unknown };
-    if (node.type === "img" && typeof node.url === "string" && node.url.startsWith(IMAGE_ROUTE_PREFIX)) {
-      const key = node.url.slice(IMAGE_ROUTE_PREFIX.length);
-      if (key.startsWith(imagePrefix(userId)) && !key.includes("..")) out.add(key);
+    const kinds = [
+      { type: "img", route: IMAGE_ROUTE_PREFIX, prefix: imagePrefix(userId) },
+      { type: "audio", route: AUDIO_ROUTE_PREFIX, prefix: voiceNotePrefix(userId) },
+    ];
+    for (const kind of kinds) {
+      if (node.type === kind.type && typeof node.url === "string" && node.url.startsWith(kind.route)) {
+        const key = node.url.slice(kind.route.length);
+        if (key.startsWith(kind.prefix) && !key.includes("..")) out.set(key, node.url);
+      }
     }
-    imageKeys(node.children, userId, out);
+    fileKeys(node.children, userId, out);
   }
   return out;
 }
 
 /**
- * Deletes uploaded images that no remaining note of the user still shows
- * (a duplicated note shares its images with the original).
+ * Deletes uploaded images and recordings that no remaining note of the
+ * user still uses (a duplicated note shares them with the original).
  */
-async function deleteUnreferencedImages(userId: string, contents: unknown[]): Promise<void> {
-  const keys = new Set<string>();
-  for (const content of contents) imageKeys(content, userId, keys);
-  for (const key of keys) {
-    const pattern = `%${IMAGE_ROUTE_PREFIX}${key}%`;
+async function deleteUnreferencedFiles(userId: string, contents: unknown[]): Promise<void> {
+  const keys = new Map<string, string>();
+  for (const content of contents) fileKeys(content, userId, keys);
+  for (const [key, path] of keys) {
+    const pattern = `%${path}%`;
     const [stillUsed] = await db.$queryRaw<{ id: string }[]>`
       SELECT id FROM "Note" WHERE "userId" = ${userId} AND content::text LIKE ${pattern} LIMIT 1`;
     if (!stillUsed) {
@@ -48,10 +65,10 @@ export async function hardDeleteNotes(
   if (!notes.length) return;
   await db.note.deleteMany({ where: { userId, id: { in: notes.map((n) => n.id) } } });
   await Promise.all(notes.map((n) => deleteNoteAudio(n.audioUrl, userId)));
-  await deleteUnreferencedImages(
+  await deleteUnreferencedFiles(
     userId,
     notes.map((n) => n.content)
-  ).catch((error) => console.error("[TRASH] image cleanup failed", error));
+  ).catch((error) => console.error("[TRASH] file cleanup failed", error));
 }
 
 /**

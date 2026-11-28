@@ -29,6 +29,7 @@ import {
   TableCellHeaderPlugin,
 } from "@udecode/plate-table/react";
 import { CalloutPlugin } from "@udecode/plate-callout/react";
+import { AudioPlugin } from "./audio-element";
 import {
   TableElement,
   TableRowElement,
@@ -113,6 +114,7 @@ export const blockPlugins = [
   TableCellPlugin.configure({ render: { node: TableCellElement } }),
   TableCellHeaderPlugin.configure({ render: { node: TableCellHeaderElement } }),
   CalloutPlugin.configure({ render: { node: CalloutElement } }),
+  AudioPlugin,
   // Pasted or dropped images are uploaded to R2 rather than stored inline.
   ImagePlugin.configure({
     options: { uploadImage: uploadImageForEditor },

@@ -101,6 +101,8 @@ function blockToMarkdown(block: Node): string {
       return "---";
     case "img":
       return `![${block.alt ?? ""}](${block.url ?? ""})`;
+    case "audio":
+      return `[Voice note](${block.url ?? ""})`;
     case "callout":
       return `> ${block.icon || "\ud83d\udca1"} ${inline()}`;
     case "table": {

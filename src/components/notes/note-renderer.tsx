@@ -105,6 +105,12 @@ function renderNode(node: unknown, key: number, opts: RenderOptions): React.Reac
       return <td key={key} className="border border-border px-2 py-1.5 align-top">{children}</td>;
     case "th":
       return <th key={key} className="border border-border bg-muted/50 px-2 py-1.5 text-left font-semibold">{children}</th>;
+    case "audio":
+      return (
+        <p key={key} className="my-3 rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
+          Voice recording (only playable by the note&apos;s owner)
+        </p>
+      );
     case "callout":
       return (
         <div key={key} className="my-3 flex gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
