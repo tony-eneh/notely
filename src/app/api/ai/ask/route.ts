@@ -46,7 +46,9 @@ async function findSources(userId: string, question: string) {
   }
 }
 
-// POST /api/ai/ask { question } -> { answer, sources: [{ id, title }] }
+// POST /api/ai/ask { question, history? } -> { answer, sources: [{ id, title }] }
+// history is the earlier exchanges ({ question, answer }[]), so follow-up
+// questions ("and when was that?") make sense.
 // Answers from the user's own notes and cites them as [1], [2], ...
 export async function POST(request: Request) {
   try {
@@ -61,10 +63,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Ask a question first." }, { status: 400 });
     }
 
+    const history: { question: string; answer: string }[] = Array.isArray(body.history)
+      ? body.history
+          .filter(
+            (h: unknown): h is { question: string; answer: string } =>
+              !!h &&
+              typeof (h as { question?: unknown }).question === "string" &&
+              typeof (h as { answer?: unknown }).answer === "string"
+          )
+          .slice(-4)
+          .map((h: { question: string; answer: string }) => ({
+            question: h.question.slice(0, 1000),
+            answer: h.answer.slice(0, 2000),
+          }))
+      : [];
+
     const overQuota = await consumeAiQuota(userId, "text");
     if (overQuota) return overQuota;
 
-    const sources = await findSources(userId, question);
+    // A follow-up alone ("why?") finds nothing; search with the previous
+    // question too.
+    const searchText = [history.at(-1)?.question, question].filter(Boolean).join("\n");
+    const sources = await findSources(userId, searchText);
     if (!sources.length) {
       return NextResponse.json({
         answer: "I couldn't find anything in your notes about that.",
@@ -82,7 +102,13 @@ export async function POST(request: Request) {
 
 Notes:
 ${context}`,
-      prompt: question,
+      messages: [
+        ...history.flatMap((h) => [
+          { role: "user" as const, content: h.question },
+          { role: "assistant" as const, content: h.answer },
+        ]),
+        { role: "user" as const, content: question },
+      ],
     });
 
     return NextResponse.json({

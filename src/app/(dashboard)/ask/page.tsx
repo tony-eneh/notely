@@ -58,12 +58,16 @@ export default function AskPage() {
     if (!trimmed || asking) return;
     setQuestion("");
     setAsking(true);
+    // Earlier answered exchanges go along so follow-ups have context.
+    const earlier = history
+      .filter((e) => e.answer)
+      .map((e) => ({ question: e.question, answer: e.answer as string }));
     setHistory((h) => [...h, { question: trimmed }]);
     try {
       const response = await fetch("/api/ai/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: trimmed }),
+        body: JSON.stringify({ question: trimmed, history: earlier }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "The AI couldn't answer.");
