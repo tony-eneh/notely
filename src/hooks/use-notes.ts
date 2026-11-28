@@ -2,8 +2,11 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Note } from "@/types";
 import { NOTES_CHANGED_EVENT } from "@/components/folders/folders-context";
+
+const UNDO_WINDOW_MS = 5000;
 
 export interface NotesQuery {
   filter?: string;
@@ -113,14 +116,72 @@ export function useNotes(options: NotesQuery = {}) {
     return updatedNote;
   };
 
-  const deleteNote = async (id: string) => {
-    const response = await fetch(`/api/notes/${id}`, {
-      method: "DELETE",
-    });
+  // Deletes wait out an undo window before reaching the server.
+  const pendingDeletes = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
-    if (!response.ok) throw new Error("Failed to delete note");
-    setNotes((prev) => prev.filter((note) => note.id !== id));
-    router.refresh();
+  const sendDelete = useCallback(
+    async (id: string, keepalive = false) => {
+      pendingDeletes.current.delete(id);
+      const response = await fetch(`/api/notes/${id}`, {
+        method: "DELETE",
+        keepalive,
+      });
+      if (!response.ok) throw new Error("Failed to delete note");
+      router.refresh();
+    },
+    [router]
+  );
+
+  // Leaving the page commits any delete still waiting on its undo window.
+  useEffect(() => {
+    const pending = pendingDeletes.current;
+    const flush = () => {
+      for (const [id, timer] of pending) {
+        clearTimeout(timer);
+        void sendDelete(id, true).catch(() => undefined);
+      }
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [sendDelete]);
+
+  const deleteNote = async (id: string) => {
+    const index = notes.findIndex((n) => n.id === id);
+    const note = notes[index];
+    if (!note) return;
+
+    setNotes((prev) => prev.filter((n) => n.id !== id));
+
+    const restore = () =>
+      setNotes((prev) => {
+        if (prev.some((n) => n.id === id)) return prev;
+        const next = [...prev];
+        next.splice(Math.min(index, next.length), 0, note);
+        return next;
+      });
+
+    const timer = setTimeout(() => {
+      sendDelete(id).catch(() => {
+        restore();
+        toast.error("Couldn't delete the note", { description: "Please try again." });
+      });
+    }, UNDO_WINDOW_MS);
+    pendingDeletes.current.set(id, timer);
+
+    toast(`Deleted “${note.title || "Untitled"}”`, {
+      duration: UNDO_WINDOW_MS,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          clearTimeout(timer);
+          pendingDeletes.current.delete(id);
+          restore();
+        },
+      },
+    });
   };
 
   const toggleFavorite = async (id: string, isFavorite: boolean) => {
