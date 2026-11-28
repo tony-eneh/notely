@@ -73,7 +73,11 @@ export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove }: Note
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-all duration-200 text-muted-foreground hover:text-foreground"
+                      aria-label="Note actions"
+                      // Hover-only reveal hides it on touch screens, where
+                      // there is no hover, so always show it there. Also keep
+                      // it visible while focused or open.
+                      className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100 transition-all duration-200 text-muted-foreground hover:text-foreground"
                     >
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
