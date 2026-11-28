@@ -41,6 +41,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { CreateFolderDialog, type FolderDialogTarget } from "./create-folder-dialog";
 import { DeleteFolderDialog } from "./delete-folder-dialog";
 import { FolderItemMenu } from "./folder-item-menu";
+import { TagItemMenu } from "./tag-item-menu";
 import { useFolders } from "@/components/folders/folders-context";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { useClerkTheme } from "@/components/theme/clerk-theme";
@@ -416,23 +417,24 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                 <SidebarGroupContent>
                   <SidebarMenu>
                     {tags.map((t) => (
-                      <SidebarMenuItem key={t.id}>
+                      <SidebarMenuItem key={t.id} className="group/tag flex items-center">
                         <SidebarMenuButton
                           asChild
                           isActive={pathname === "/notes" && activeTag === t.name}
-                          className="px-3 py-1.5"
+                          className="min-w-0 flex-1 px-3 py-1.5"
                         >
                           <Link
                             href={`/notes?tag=${encodeURIComponent(t.name)}`}
                             onClick={closeMobile}
                           >
-                            <Hash className="h-3.5 w-3.5 shrink-0 text-sidebar-foreground/50" />
+                            <Hash className="h-3.5 w-3.5 shrink-0" style={{ color: t.color }} />
                             <span className="flex-1 truncate text-sidebar-foreground/80">{t.name}</span>
                             <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-sidebar-accent text-sidebar-foreground/50">
                               {t.count}
                             </span>
                           </Link>
                         </SidebarMenuButton>
+                        <TagItemMenu tag={t} />
                       </SidebarMenuItem>
                     ))}
                   </SidebarMenu>
