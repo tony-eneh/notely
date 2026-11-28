@@ -19,3 +19,17 @@ export function extractPlainText(content: unknown): string {
 
   return content.map(extractText).join("\n").trim();
 }
+
+/**
+ * Short fingerprint of the text a summary was made from (32-bit FNV-1a).
+ * Not for security: it only has to change when the note's text changes, and
+ * it runs on both server and client, so no crypto APIs.
+ */
+export function summarySourceHash(plainText: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < plainText.length; i++) {
+    hash ^= plainText.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}

@@ -27,6 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Note } from "@/types";
 import { resolveAudioUrl } from "@/lib/audio-url";
 import { lastListUrl } from "@/lib/last-list";
+import { extractPlainText, summarySourceHash } from "@/lib/content";
 import { VoiceNoteRecorder, AudioPlayer } from "@/components/notes";
 import { useFolders } from "@/components/folders/folders-context";
 import { MoveToMenuItems } from "@/components/folders/move-to-menu";
@@ -73,6 +74,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
   const [isSummarizing, setIsSummarizing] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
   const [summary, setSummary] = useState(note?.summary || "");
+  const [summaryHash, setSummaryHash] = useState(note?.summarySourceHash ?? null);
   // Plate seeds its value once on mount, so content inserted programmatically
   // (AI continuation, voice transcription) needs a remount to become visible.
   const [editorVersion, setEditorVersion] = useState(0);
@@ -286,6 +288,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
       }
 
       setSummary(data.summary);
+      setSummaryHash(data.summarySourceHash ?? null);
 
       toast({
         title: "Summary generated",
@@ -574,9 +577,24 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
           {/* Summary (if exists) */}
           {summary && (
             <div className="mb-4 rounded-lg bg-indigo-50 dark:bg-indigo-950/30 p-4 border border-indigo-200 dark:border-indigo-800">
-              <h3 className="text-sm font-semibold text-indigo-700 dark:text-indigo-300 mb-2">
-                AI Summary
-              </h3>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <h3 className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">
+                  AI Summary
+                </h3>
+                {/* Summaries saved before hashes existed have no hash and
+                    are not flagged, since there is nothing to compare. */}
+                {summaryHash &&
+                  summaryHash !== summarySourceHash(extractPlainText(content)) && (
+                    <button
+                      type="button"
+                      onClick={handleAiSummarize}
+                      disabled={isSummarizing}
+                      className="text-xs text-indigo-600 hover:underline disabled:opacity-50 dark:text-indigo-400"
+                    >
+                      {isSummarizing ? "Updating…" : "Out of date. Regenerate"}
+                    </button>
+                  )}
+              </div>
               <p className="text-sm text-indigo-600 dark:text-indigo-400">{summary}</p>
             </div>
           )}

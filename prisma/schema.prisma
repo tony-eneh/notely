@@ -27,6 +27,9 @@ model Note {
   content    Json?    // Plate JSON content
   plainText  String?  @db.Text // Plain text for search
   summary    String?  @db.Text // AI-generated summary
+  // Hash of the plain text the summary was made from (see summarySourceHash
+  // in lib/content.ts); a different hash means the summary is out of date.
+  summarySourceHash String?
   
   // Voice note fields
   audioUrl            String?  // App path /api/audio/<R2 key> (private bucket)

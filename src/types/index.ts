@@ -4,6 +4,7 @@ export interface Note {
   content: unknown;
   plainText: string | null;
   summary: string | null;
+  summarySourceHash?: string | null;
   
   // Voice note fields
   audioUrl: string | null;

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { generateText } from "ai";
 import { defaultModel, aiErrorResponse } from "@/lib/ai";
 import { db } from "@/lib/db";
-import { extractPlainText } from "@/lib/content";
+import { extractPlainText, summarySourceHash } from "@/lib/content";
 
 export async function POST(request: Request) {
   try {
@@ -37,12 +37,14 @@ Rules:
       prompt: `Summarize this note:\n\n${plainText}`,
     });
 
+    const sourceHash = summarySourceHash(plainText);
+
     // Save summary to database if noteId provided. updateMany scopes the write
     // to the owner without throwing when the note is not theirs.
     if (noteId) {
       const { count } = await db.note.updateMany({
         where: { id: noteId, userId },
-        data: { summary },
+        data: { summary, summarySourceHash: sourceHash },
       });
 
       if (count === 0) {
@@ -50,7 +52,7 @@ Rules:
       }
     }
 
-    return NextResponse.json({ summary });
+    return NextResponse.json({ summary, summarySourceHash: sourceHash });
   } catch (error) {
     const { status, body } = aiErrorResponse("AI_SUMMARIZE", error);
     return NextResponse.json(body, { status });
