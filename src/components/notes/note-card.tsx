@@ -28,6 +28,8 @@ interface NoteCardProps {
   onMove?: (id: string, folderId: string | null) => void;
   onDuplicate?: (id: string) => void;
   onPin?: (id: string, isPinned: boolean) => void;
+  /** List view: a one-line preview. */
+  compact?: boolean;
   /** Highlighted by keyboard navigation in the list. */
   selected?: boolean;
   /** Text search term to mark in the title and preview. */
@@ -42,6 +44,7 @@ export function NoteCard({
   onMove,
   onDuplicate,
   onPin,
+  compact,
   selected,
   highlight,
 }: NoteCardProps) {
@@ -154,7 +157,12 @@ export function NoteCard({
             </div>
           </CardHeader>
           <CardContent className="px-5 pb-5">
-            <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed mb-4">
+            <p
+              className={cn(
+                "text-sm text-muted-foreground leading-relaxed",
+                compact ? "line-clamp-1 mb-2" : "line-clamp-2 mb-4"
+              )}
+            >
               <Highlight text={preview} query={highlight} />
             </p>
             <div className="flex items-center gap-2 flex-wrap">

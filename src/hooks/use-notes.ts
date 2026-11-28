@@ -8,16 +8,29 @@ import { NOTES_CHANGED_EVENT } from "@/components/folders/folders-context";
 
 const UNDO_WINDOW_MS = 5000;
 
+export type NoteSort = "updated" | "created" | "title";
+
+/** The server's order (pinned first, then the sort), for re-sorting locally. */
+function compareNotes(sort: NoteSort) {
+  return (a: Note, b: Note) =>
+    Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)) ||
+    (sort === "title"
+      ? (a.title || "").localeCompare(b.title || "")
+      : new Date(sort === "created" ? b.createdAt : b.updatedAt).getTime() -
+        new Date(sort === "created" ? a.createdAt : a.updatedAt).getTime());
+}
+
 export interface NotesQuery {
   filter?: string;
   query?: string;
   useAi?: boolean;
   folderId?: string;
   tag?: string;
+  sort?: NoteSort;
 }
 
 export function useNotes(options: NotesQuery = {}) {
-  const { filter, query, useAi = false, folderId, tag } = options;
+  const { filter, query, useAi = false, folderId, tag, sort = "updated" } = options;
   const router = useRouter();
 
   const [notes, setNotes] = useState<Note[]>([]);
@@ -66,6 +79,7 @@ export function useNotes(options: NotesQuery = {}) {
       if (params.query) search.set("q", params.query);
       if (params.folderId) search.set("folderId", params.folderId);
       if (params.tag) search.set("tag", params.tag);
+      if (params.sort && params.sort !== "updated") search.set("sort", params.sort);
 
       const response = await fetch(`/api/notes?${search}`);
       if (!response.ok) throw new Error("Failed to fetch notes");
@@ -84,15 +98,15 @@ export function useNotes(options: NotesQuery = {}) {
   // Depends on primitives, not the options object, so a fresh literal from the
   // caller does not retrigger the fetch on every render.
   useEffect(() => {
-    fetchNotes({ filter, query, useAi, folderId, tag });
-  }, [filter, query, useAi, folderId, tag, fetchNotes]);
+    fetchNotes({ filter, query, useAi, folderId, tag, sort });
+  }, [filter, query, useAi, folderId, tag, sort, fetchNotes]);
 
   // Something outside this hook (a drop on the sidebar) changed notes.
   useEffect(() => {
-    const refetch = () => fetchNotes({ filter, query, useAi, folderId, tag });
+    const refetch = () => fetchNotes({ filter, query, useAi, folderId, tag, sort });
     window.addEventListener(NOTES_CHANGED_EVENT, refetch);
     return () => window.removeEventListener(NOTES_CHANGED_EVENT, refetch);
-  }, [filter, query, useAi, folderId, tag, fetchNotes]);
+  }, [filter, query, useAi, folderId, tag, sort, fetchNotes]);
 
   const createNote = async (data: Partial<Note>) => {
     const response = await fetch("/api/notes", {
@@ -227,13 +241,8 @@ export function useNotes(options: NotesQuery = {}) {
 
   const togglePin = async (id: string, isPinned: boolean) => {
     const restore = snapshotRestore(id);
-    // Re-sort locally: pinned first, then by last edit, as the server does.
-    const sortPinned = (list: Note[]) =>
-      [...list].sort(
-        (a, b) =>
-          Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)) ||
-          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-      );
+    // Re-sort locally in the server's order.
+    const sortPinned = (list: Note[]) => [...list].sort(compareNotes(sort));
     setNotes((prev) => sortPinned(prev.map((n) => (n.id === id ? { ...n, isPinned } : n))));
     try {
       await updateNote(id, { isPinned });

@@ -28,6 +28,8 @@ interface NoteListProps {
   onMove?: (id: string, folderId: string | null) => void;
   onDuplicate?: (id: string) => void;
   onPin?: (id: string, isPinned: boolean) => void;
+  /** Cards in a grid, or one full-width row per note. */
+  view?: "grid" | "list";
 }
 
 const EMPTY_STATES: Record<
@@ -79,6 +81,7 @@ export function NoteList({
   onMove,
   onDuplicate,
   onPin,
+  view = "grid",
 }: NoteListProps) {
   const router = useRouter();
   // Keyboard selection (J/K); -1 until the user starts navigating.
@@ -257,7 +260,11 @@ export function NoteList({
         </div>
       )}
 
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div
+        className={
+          view === "list" ? "grid gap-3" : "grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+        }
+      >
         <AnimatePresence mode="popLayout">
           {notes.map((note, index) => (
             <motion.div
@@ -283,6 +290,7 @@ export function NoteList({
                 onMove={onMove}
                 onDuplicate={onDuplicate}
                 onPin={onPin}
+                compact={view === "list"}
               />
             </motion.div>
           ))}

@@ -21,6 +21,7 @@ export async function GET(request: Request) {
     const filter = searchParams.get("filter");
     const query = searchParams.get("q");
     const tag = searchParams.get("tag");
+    const sort = searchParams.get("sort");
 
     // Build the where clause
     const where: Prisma.NoteWhereInput = {
@@ -57,8 +58,15 @@ export async function GET(request: Request) {
         folder: true,
         tags: true,
       },
-      // Pinned notes first, then most recently edited.
-      orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
+      // Pinned notes first, then the chosen order (default: last edited).
+      orderBy: [
+        { isPinned: "desc" },
+        sort === "created"
+          ? { createdAt: "desc" }
+          : sort === "title"
+            ? { title: "asc" }
+            : { updatedAt: "desc" },
+      ],
     });
 
     return NextResponse.json(notes);

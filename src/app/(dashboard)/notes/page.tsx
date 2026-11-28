@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Plus,
@@ -11,11 +11,13 @@ import {
   Sparkles,
   FolderClosed,
   Hash,
+  LayoutGrid,
+  List as ListIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { motion } from "motion/react";
 
-import { useNotes } from "@/hooks/use-notes";
+import { useNotes, type NoteSort } from "@/hooks/use-notes";
 import { NoteList } from "@/components/notes";
 import { Button } from "@/components/ui/button";
 import { useFolders } from "@/components/folders/folders-context";
@@ -29,6 +31,27 @@ export default function NotesPage() {
   const folderId = searchParams.get("folderId") || undefined;
   const tag = searchParams.get("tag") || undefined;
 
+  // Sort and layout are per-browser preferences, read after mount so the
+  // server render and hydration agree.
+  const [sort, setSort] = useState<NoteSort>("updated");
+  const [view, setView] = useState<"grid" | "list">("grid");
+  useEffect(() => {
+    const storedSort = localStorage.getItem("notely-sort");
+    const storedView = localStorage.getItem("notely-view");
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time read of stored preferences */
+    if (storedSort === "created" || storedSort === "title") setSort(storedSort);
+    if (storedView === "list") setView("list");
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+  const changeSort = (next: NoteSort) => {
+    setSort(next);
+    localStorage.setItem("notely-sort", next);
+  };
+  const changeView = (next: "grid" | "list") => {
+    setView(next);
+    localStorage.setItem("notely-view", next);
+  };
+
   const {
     notes,
     isLoading,
@@ -40,7 +63,7 @@ export default function NotesPage() {
     moveNote,
     duplicateNote,
     togglePin,
-  } = useNotes({ filter, query, useAi, folderId, tag });
+  } = useNotes({ filter, query, useAi, folderId, tag, sort });
   const { byId: foldersById } = useFolders();
 
   const listUrl = `/notes${searchParams.size ? `?${searchParams}` : ""}`;
@@ -141,8 +164,47 @@ export default function NotesPage() {
         </div>
       )}
 
+      {/* Sort and layout (AI search is ordered by relevance instead) */}
+      {!useAi && (
+        <div className="mb-4 flex items-center justify-end gap-2 text-sm">
+          <label className="flex items-center gap-2 text-muted-foreground">
+            <span className="sr-only sm:not-sr-only">Sort by</span>
+            <select
+              value={sort}
+              onChange={(e) => changeSort(e.target.value as NoteSort)}
+              className="rounded-md border border-border/60 bg-background px-2 py-1 text-sm text-foreground"
+            >
+              <option value="updated">Last edited</option>
+              <option value="created">Date created</option>
+              <option value="title">Title</option>
+            </select>
+          </label>
+          <div className="inline-flex rounded-md border border-border/60 p-0.5">
+            <button
+              type="button"
+              onClick={() => changeView("grid")}
+              aria-pressed={view === "grid"}
+              aria-label="Grid view"
+              className={`rounded p-1 ${view === "grid" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => changeView("list")}
+              aria-pressed={view === "list"}
+              aria-label="List view"
+              className={`rounded p-1 ${view === "list" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
+            >
+              <ListIcon className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Notes Grid */}
       <NoteList
+        view={view}
         notes={notes}
         isLoading={isLoading}
         emptyVariant={
