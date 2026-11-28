@@ -188,9 +188,31 @@ self.addEventListener("sync", (event) => {
   }
 });
 
+/**
+ * Caches the pages of notes not opened yet, so they can be read offline.
+ * Only same-origin /notes/<id> pages, at most 20, skipping cached ones.
+ */
+async function prefetchNotes(urls) {
+  const cache = await caches.open(PAGES_CACHE);
+  for (const url of urls.slice(0, 20)) {
+    try {
+      const target = new URL(url, self.location.origin);
+      if (target.origin !== self.location.origin || !/^\/notes\/[a-z0-9]+$/i.test(target.pathname)) continue;
+      if (await cache.match(target.href, { ignoreSearch: true })) continue;
+      const response = await fetch(target.href, { credentials: "include" });
+      // A signed-out fetch redirects to sign-in; only keep real note pages.
+      if (response.ok && !response.redirected) await cache.put(target.href, response);
+    } catch {
+      return; // offline again: stop quietly
+    }
+  }
+}
+
 self.addEventListener("message", (event) => {
   const type = event.data && event.data.type;
-  if (type === "notely-flush-queue") {
+  if (type === "notely-prefetch" && Array.isArray(event.data.urls)) {
+    event.waitUntil(prefetchNotes(event.data.urls).catch(() => undefined));
+  } else if (type === "notely-flush-queue") {
     event.waitUntil(drainQueue().catch(() => undefined));
   } else if (type === "notely-clear-caches") {
     event.waitUntil(

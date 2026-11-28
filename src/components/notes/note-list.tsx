@@ -212,6 +212,20 @@ export function NoteList({
   const isOnline = useOnline();
   const queuedSync = useQueuedSync();
 
+  // Once per session, have the service worker cache the most recent notes
+  // so they open offline even if they haven't been opened yet.
+  useEffect(() => {
+    if (isLoading || !isOnline || notes.length === 0) return;
+    if (sessionStorage.getItem("notely-prefetched")) return;
+    const worker = navigator.serviceWorker?.controller;
+    if (!worker) return;
+    sessionStorage.setItem("notely-prefetched", "1");
+    worker.postMessage({
+      type: "notely-prefetch",
+      urls: notes.filter((n) => !n.deletedAt).slice(0, 20).map((n) => `/notes/${n.id}`),
+    });
+  }, [isLoading, isOnline, notes]);
+
   // Back online: the service worker replays the outbox, so drop the badge.
   useEffect(() => {
     if (isOnline && queuedSync) clearQueuedSync();
