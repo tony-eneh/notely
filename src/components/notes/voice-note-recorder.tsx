@@ -53,8 +53,14 @@ export function VoiceNoteRecorder({
 
   const MAX_DURATION = 600; // 10 minutes in seconds
   // Real elapsed time, measured from the clock rather than counted ticks.
+  // startedAtRef is when the current (unpaused) stretch began, 0 while
+  // paused; accumulatedRef holds the seconds recorded before it.
   const startedAtRef = useRef(0);
+  const accumulatedRef = useRef(0);
   const elapsedRef = useRef(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const elapsedNow = () =>
+    accumulatedRef.current + (startedAtRef.current ? (Date.now() - startedAtRef.current) / 1000 : 0);
   const mimeTypeRef = useRef("audio/webm");
 
   useEffect(() => {
@@ -139,9 +145,12 @@ export function VoiceNoteRecorder({
       // Start timer. This closure outlives the render that created it, so it
       // must not read React state: stopRecording() checks the recorder itself.
       startedAtRef.current = Date.now();
+      accumulatedRef.current = 0;
       elapsedRef.current = 0;
+      setIsPaused(false);
       timerRef.current = setInterval(() => {
-        const elapsed = (Date.now() - startedAtRef.current) / 1000;
+        if (!startedAtRef.current) return; // paused
+        const elapsed = elapsedNow();
         setDuration(Math.min(MAX_DURATION, Math.floor(elapsed)));
         if (elapsed >= MAX_DURATION) {
           stopRecording();
@@ -161,13 +170,28 @@ export function VoiceNoteRecorder({
     }
   };
 
+  const togglePause = () => {
+    const recorder = mediaRecorderRef.current;
+    if (!recorder) return;
+    if (recorder.state === "recording") {
+      recorder.pause();
+      accumulatedRef.current = elapsedNow();
+      startedAtRef.current = 0;
+      setIsPaused(true);
+    } else if (recorder.state === "paused") {
+      recorder.resume();
+      startedAtRef.current = Date.now();
+      setIsPaused(false);
+    }
+  };
+
   const stopRecording = () => {
-    if (mediaRecorderRef.current?.state === "recording") {
-      mediaRecorderRef.current.stop();
-      elapsedRef.current = Math.min(
-        MAX_DURATION,
-        (Date.now() - startedAtRef.current) / 1000
-      );
+    const recorderState = mediaRecorderRef.current?.state;
+    if (recorderState === "recording" || recorderState === "paused") {
+      elapsedRef.current = Math.min(MAX_DURATION, elapsedNow());
+      mediaRecorderRef.current!.stop();
+      startedAtRef.current = 0;
+      setIsPaused(false);
       setDuration(Math.floor(elapsedRef.current));
       setState("stopped");
 
@@ -323,13 +347,14 @@ export function VoiceNoteRecorder({
         <div className="text-center">
           <h3 className="font-display text-xl font-semibold text-foreground mb-1">
             {state === "idle" && "Voice Note"}
-            {state === "recording" && "Recording..."}
+            {state === "recording" && (isPaused ? "Paused" : "Recording...")}
             {state === "stopped" && "Preview Recording"}
             {state === "transcribing" && "Transcribing..."}
           </h3>
           <p className="text-sm text-muted-foreground">
             {state === "idle" && "Click the microphone to start"}
-            {state === "recording" && formatDuration(duration)}
+            {state === "recording" &&
+              `${formatDuration(duration)} \u00b7 ${formatDuration(MAX_DURATION - duration)} left`}
             {state === "stopped" && `Duration: ${formatDuration(duration)}`}
             {state === "transcribing" && "Converting speech to text..."}
           </p>
@@ -342,10 +367,10 @@ export function VoiceNoteRecorder({
               key={index}
               className={cn(
                 "w-1.5 rounded-full transition-colors",
-                state === "recording" ? "bg-primary" : "bg-muted"
+                state === "recording" && !isPaused ? "bg-primary" : "bg-muted"
               )}
               animate={{
-                height: state === "recording"
+                height: state === "recording" && !isPaused
                   ? `${Math.max(8, value * 80)}px`
                   : "8px",
               }}
@@ -377,13 +402,26 @@ export function VoiceNoteRecorder({
             {state === "recording" && (
               <motion.div
                 key="stop"
+                className="flex items-center gap-3"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
               >
                 <Button
                   size="lg"
+                  variant="outline"
+                  onClick={togglePause}
+                  aria-label={isPaused ? "Resume recording" : "Pause recording"}
+                  title={isPaused ? "Resume" : "Pause"}
+                  className="h-12 w-12 rounded-full"
+                >
+                  {isPaused ? <Mic className="h-5 w-5" /> : <Pause className="h-5 w-5" />}
+                </Button>
+                <Button
+                  size="lg"
                   onClick={stopRecording}
+                  aria-label="Stop recording"
+                  title="Stop"
                   className="h-14 w-14 rounded-full bg-destructive hover:bg-destructive/90 shadow-lg"
                 >
                   <Square className="h-6 w-6" />
