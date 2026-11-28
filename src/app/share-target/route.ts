@@ -3,6 +3,46 @@ import { auth } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
 import { ensureUser } from "@/lib/user";
 import { extractPlainText } from "@/lib/content";
+import { randomUUID } from "crypto";
+import OpenAI from "openai";
+import { Prisma } from "@prisma/client";
+import { consumeAiQuota } from "@/lib/ai-quota";
+import {
+  AUDIO_ROUTE_PREFIX,
+  IMAGE_ROUTE_PREFIX,
+  imagePrefix,
+  putObject,
+  voiceNotePrefix,
+} from "@/lib/storage";
+
+// Transcribing a shared recording can take a while.
+export const maxDuration = 60;
+
+const IMAGE_TYPES: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/gif": "gif",
+  "image/webp": "webp",
+};
+
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+/** Whisper for a shared audio file; null when over quota or it fails. */
+async function transcribeShared(userId: string, file: File) {
+  if (await consumeAiQuota(userId, "transcribe")) return null;
+  try {
+    const result = await openai.audio.transcriptions.create({
+      file,
+      model: "whisper-1",
+      response_format: "verbose_json",
+    });
+    const duration = Number((result as { duration?: number }).duration);
+    return { text: result.text, duration: Number.isFinite(duration) ? duration : null };
+  } catch (error) {
+    console.error("[SHARE_TARGET] transcription failed", error);
+    return null;
+  }
+}
 
 const URL_PATTERN = /https?:\/\/[^\s<>"]+/i;
 
@@ -61,7 +101,7 @@ export async function POST(request: Request) {
     await ensureUser(userId);
 
     type Inline = { text: string } | { type: "a"; url: string; children: { text: string }[] };
-    const blocks: { type: string; children: Inline[] }[] = [];
+    const blocks: { type: string; url?: string; children: Inline[] }[] = [];
 
     blocks.push({
       type: "h2",
@@ -98,14 +138,49 @@ export async function POST(request: Request) {
       blocks.push({ type: "p", children: [{ text: "" }] });
     }
 
+    // Shared files: images go into the note, one audio file becomes its
+    // voice recording (transcribed when possible). Everything arrives in one
+    // request, so the 4.5MB body limit covers all of it together.
+    const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+    const voice: { audioUrl?: string; audioSize?: number; audioDuration?: number | null; transcriptionStatus?: string } = {};
+    for (const file of files.slice(0, 10)) {
+      const type = file.type.split(";")[0].trim();
+      try {
+        if (IMAGE_TYPES[type]) {
+          const key = `${imagePrefix(userId)}${Date.now()}-${randomUUID()}.${IMAGE_TYPES[type]}`;
+          await putObject(key, new Uint8Array(await file.arrayBuffer()), type);
+          blocks.push({ type: "img", url: `${IMAGE_ROUTE_PREFIX}${key}`, children: [{ text: "" }] });
+        } else if (type.startsWith("audio/") && !voice.audioUrl) {
+          const named = file.name.split(".").pop() ?? "";
+          const extension = /^[a-z0-9]{1,5}$/i.test(named) && file.name.includes(".") ? named : "m4a";
+          const key = `${voiceNotePrefix(userId)}${Date.now()}-${randomUUID()}.${extension}`;
+          await putObject(key, new Uint8Array(await file.arrayBuffer()), type);
+          voice.audioUrl = `${AUDIO_ROUTE_PREFIX}${key}`;
+          voice.audioSize = file.size;
+          voice.transcriptionStatus = "none";
+          const transcript = await transcribeShared(userId, file);
+          if (transcript) {
+            voice.audioDuration = transcript.duration;
+            voice.transcriptionStatus = "completed";
+            for (const paragraph of transcript.text.split(/\n{2,}/)) {
+              if (paragraph.trim()) blocks.push({ type: "p", children: [{ text: paragraph.trim() }] });
+            }
+          }
+        }
+      } catch (error) {
+        console.error("[SHARE_TARGET] file skipped", file.name, error);
+      }
+    }
+
     const plainText = extractPlainText(blocks);
 
     const note = await db.note.create({
       data: {
         title: sharedTitle || "Untitled",
-        content: blocks,
+        content: blocks as Prisma.InputJsonValue,
         plainText,
         userId,
+        ...voice,
       },
       include: {
         folder: true,
