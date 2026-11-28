@@ -50,6 +50,9 @@ export async function GET(request: Request) {
 
     const notes = await db.note.findMany({
       where,
+      // The list only shows a text preview, and the rich-text JSON is the
+      // bulk of every row. The editor loads a note's content on its own page.
+      omit: { content: true },
       include: {
         folder: true,
         tags: true,
