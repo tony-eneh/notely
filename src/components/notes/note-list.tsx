@@ -254,7 +254,9 @@ export function NoteList({
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ 
                 duration: 0.3, 
-                delay: index * 0.05,
+                // Stagger the first screenful only: with an uncapped delay
+                // the 100th card took five seconds to appear.
+                delay: Math.min(index, 12) * 0.03,
                 ease: "easeOut"
               }}
             >

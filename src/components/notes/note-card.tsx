@@ -5,7 +5,6 @@ import { formatDistanceToNow } from "date-fns";
 import { Star, MoreHorizontal, Trash2, Archive, FolderOpen } from "lucide-react";
 import { MoveToSubmenu } from "@/components/folders/move-to-menu";
 import { NOTE_DRAG_TYPE } from "@/components/folders/folders-context";
-import { motion } from "motion/react";
 
 import { cn } from "@/lib/utils";
 import { Note } from "@/types";
@@ -34,12 +33,9 @@ export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove, select
   const preview = note.plainText?.slice(0, 120) || "Start writing...";
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-      transition={{ duration: 0.3, ease: "easeOut" }}
-    >
+    // The list animates cards in and out; a second animation here only
+    // doubled the work and the delay.
+    <div>
       {/* Native drag so a card can be dropped on a sidebar collection. The
           link inside is what starts the drag; this wrapper tags it. (motion's
           own onDragStart is its gesture API, hence the plain div.) */}
@@ -163,6 +159,6 @@ export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove, select
         </Card>
       </Link>
       </div>
-    </motion.div>
+    </div>
   );
 }
