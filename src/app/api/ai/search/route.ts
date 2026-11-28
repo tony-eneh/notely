@@ -5,6 +5,7 @@ import { embeddingModel, defaultModel, aiErrorResponse } from "@/lib/ai";
 import { generateText } from "ai";
 import { db } from "@/lib/db";
 import { Prisma } from "@prisma/client";
+import { consumeAiQuota } from "@/lib/ai-quota";
 import { Note, Folder, Tag } from "@/types";
 
 interface NoteWithRelations extends Note {
@@ -44,6 +45,9 @@ export async function POST(request: Request) {
     }
 
     if (useAi) {
+      const overQuota = await consumeAiQuota(userId, "text");
+      if (overQuota) return overQuota;
+
       // AI-powered semantic search
       return await semanticSearch(userId, query, scope);
     } else {

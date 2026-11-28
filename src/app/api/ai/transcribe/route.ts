@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import OpenAI from "openai";
 import { AUDIO_ROUTE_PREFIX, deleteObject, putObject, voiceNotePrefix } from "@/lib/storage";
+import { consumeAiQuota } from "@/lib/ai-quota";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -58,6 +59,9 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    const overQuota = await consumeAiQuota(userId, "transcribe");
+    if (overQuota) return overQuota;
 
     console.log("[TRANSCRIBE] Processing audio file:", {
       name: audioFile.name,

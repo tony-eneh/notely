@@ -17,6 +17,7 @@ model User {
   notes     Note[]
   folders   Folder[]
   pushSubscriptions PushSubscription[]
+  aiUsage   AiUsage[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -75,6 +76,17 @@ model Tag {
   name  String @unique
   color String @default("#6366f1")
   notes Note[]
+}
+
+// Per-user, per-day count of AI calls, for the daily quota in lib/ai-quota.ts.
+model AiUsage {
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    DateTime @db.Date // UTC day
+  kind   String // "text" (complete, summarize, AI search) or "transcribe"
+  count  Int      @default(0)
+
+  @@id([userId, day, kind])
 }
 
 model PushSubscription {

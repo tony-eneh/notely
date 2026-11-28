@@ -4,6 +4,7 @@ import { generateText } from "ai";
 import { defaultModel, aiErrorResponse } from "@/lib/ai";
 import { db } from "@/lib/db";
 import { extractPlainText, summarySourceHash } from "@/lib/content";
+import { consumeAiQuota } from "@/lib/ai-quota";
 
 export async function POST(request: Request) {
   try {
@@ -23,6 +24,9 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    const overQuota = await consumeAiQuota(userId, "text");
+    if (overQuota) return overQuota;
 
     const { text: summary } = await generateText({
       model: defaultModel,
