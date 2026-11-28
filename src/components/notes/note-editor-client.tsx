@@ -1027,6 +1027,8 @@ export function NoteEditorClient({
             onSave={handleSave}
           />
 
+          <Backlinks noteId={noteId} />
+
           {wordCount > 0 && (
             <p className="mt-8 text-xs text-muted-foreground/70" aria-live="off">
               {wordCount.toLocaleString()} {wordCount === 1 ? "word" : "words"}
@@ -1036,6 +1038,44 @@ export function NoteEditorClient({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** "Linked from": the notes that link here with [[ ]]. */
+function Backlinks({ noteId }: { noteId?: string }) {
+  const [links, setLinks] = useState<{ id: string; title: string }[]>([]);
+  useEffect(() => {
+    if (!noteId) return;
+    let cancelled = false;
+    fetch(`/api/notes/${noteId}/backlinks`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => !cancelled && setLinks(list))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [noteId]);
+
+  if (!links.length) return null;
+  return (
+    <div className="mt-10 border-t pt-4">
+      <h3 className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">
+        Linked from
+      </h3>
+      <ul className="flex flex-wrap gap-2">
+        {links.map((l) => (
+          <li key={l.id}>
+            <Link
+              href={`/notes/${l.id}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border/60 px-3 py-1 text-sm text-muted-foreground hover:border-primary/40 hover:text-foreground"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              {l.title || "Untitled"}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { editorPlugins } from "./plugins";
 import { FloatingToolbar } from "./floating-toolbar";
 import { SlashCommandMenu } from "./slash-command-menu";
+import { NoteLinkMenu } from "./note-link-menu";
 
 /** Imperative access for content inserted from outside (AI, voice). */
 export interface PlateEditorHandle {
@@ -99,6 +100,7 @@ export function PlateEditor({
             <>
               <FloatingToolbar />
               <SlashCommandMenu />
+              <NoteLinkMenu />
             </>
           )}
           

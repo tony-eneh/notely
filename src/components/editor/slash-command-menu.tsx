@@ -98,9 +98,11 @@ export function SlashCommandMenu() {
         // Get cursor position for menu
         const range = domSelection.getRangeAt(0);
         const rect = range.getBoundingClientRect();
+        // The menu is position: fixed, so viewport coordinates as they are
+        // (adding the scroll offset put it off-screen on a scrolled page).
         setPosition({
-          top: rect.bottom + window.scrollY + 4,
-          left: rect.left + window.scrollX,
+          top: rect.bottom + 4,
+          left: rect.left,
         });
         return;
       }

@@ -181,13 +181,27 @@ export function TodoListElement(props: ElementProps & { element: TTodoListItemEl
 export function LinkElement(props: ElementProps & { element?: { url?: string } }) {
   const { element } = props; // Get element before filtering (it's filtered out by filterPlateProps)
   const { attributes, children, className, ...filteredProps } = filterPlateProps(props);
+  // Links to other notes ([[ ]]) open in this tab; Ctrl/Cmd+click follows
+  // either kind, since a plain click in the editor places the cursor.
+  const internal = element?.url?.startsWith("/notes/");
   return (
-    <a 
-      href={element?.url} 
-      target="_blank" 
-      rel="noopener noreferrer"
-      className={cn("text-primary underline underline-offset-4 hover:text-primary/80", className)} 
-      {...attributes} 
+    <a
+      href={element?.url}
+      target={internal ? undefined : "_blank"}
+      rel={internal ? undefined : "noopener noreferrer"}
+      title={internal ? "Ctrl+click to open the note" : "Ctrl+click to open"}
+      onClick={(e) => {
+        if (internal && (e.ctrlKey || e.metaKey) && element?.url) {
+          e.preventDefault();
+          window.location.assign(element.url);
+        }
+      }}
+      className={cn(
+        "text-primary underline underline-offset-4 hover:text-primary/80",
+        internal && "decoration-dotted",
+        className
+      )}
+      {...attributes}
       {...filteredProps}
     >
       {children}
