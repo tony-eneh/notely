@@ -270,6 +270,36 @@ async function handleNavigation(request) {
   }
 }
 
+/**
+ * Creating a note offline: the editor sends the new note's id with the
+ * create, so the create can be queued like an edit and the edits queued
+ * after it point at the right note. A create without an id can't be
+ * queued usefully, so it fails as a normal network error.
+ */
+async function handleNoteCreate(request) {
+  const pristine = request.clone();
+  try {
+    return await fetch(request);
+  } catch (error) {
+    let id;
+    try {
+      id = JSON.parse(await pristine.clone().text()).id;
+    } catch {
+      id = undefined;
+    }
+    if (typeof id !== "string") throw error;
+
+    await queueRequest(await serializeRequest(pristine));
+    if ("sync" in self.registration) {
+      await self.registration.sync.register(SYNC_TAG).catch(() => undefined);
+    }
+    return new Response(JSON.stringify({ queued: true, offline: true, id }), {
+      status: 202,
+      headers: { "Content-Type": "application/json", "X-Notely-Queued": "1" },
+    });
+  }
+}
+
 async function handleNoteWrite(request) {
   // Clone before the fetch: a failed request may have already consumed its
   // body, and the clone is only read if we actually need to queue.
@@ -324,9 +354,11 @@ self.addEventListener("fetch", (event) => {
     if (request.method === "GET") {
       event.respondWith(networkFirst(request, API_CACHE, NETWORK_TIMEOUT_MS));
     } else if (request.method === "PATCH" || request.method === "DELETE") {
-      // POST deliberately passes through: creating a note needs a
-      // server-assigned id, so a queued create has nothing useful to return.
       event.respondWith(handleNoteWrite(request));
+    } else if (request.method === "POST" && url.pathname === "/api/notes") {
+      // Only the create itself; other POSTs (bulk, restore, share...) need
+      // the server's answer and pass through.
+      event.respondWith(handleNoteCreate(request));
     }
   }
 });

@@ -8,6 +8,7 @@ import { purgeExpiredTrash } from "@/lib/trash";
 import { resolveOwnedFolderId } from "@/lib/folders";
 import { normalizeTagNames, userTagsConnectOrCreate } from "@/lib/tags";
 import { parseNoteFields } from "@/lib/note-input";
+import { isClientNoteId } from "@/lib/ids";
 
 // GET /api/notes - Get all notes for the current user
 export async function GET(request: Request) {
@@ -93,9 +94,26 @@ export async function POST(request: Request) {
     // Ensure user exists in database
     await ensureUser(userId);
 
-    const parsed = parseNoteFields(await request.json().catch(() => null), userId);
+    const body = await request.json().catch(() => null);
+    const parsed = parseNoteFields(body, userId);
     if (!parsed.ok) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+
+    // The editor makes the id itself so a note created offline is the same
+    // note its queued edits point at. A replayed create (the service worker
+    // retrying) gets the existing note back instead of a duplicate.
+    const clientId = isClientNoteId(body?.id) ? body.id : undefined;
+    if (clientId) {
+      const existing = await db.note.findUnique({
+        where: { id: clientId },
+        include: { folder: true, tags: true },
+      });
+      if (existing) {
+        return existing.userId === userId
+          ? NextResponse.json(existing, { status: 200 })
+          : NextResponse.json({ error: "That id is taken" }, { status: 409 });
+      }
     }
     const {
       title,
@@ -119,6 +137,7 @@ export async function POST(request: Request) {
 
     const note = await db.note.create({
       data: {
+        ...(clientId ? { id: clientId } : {}),
         title: title || "Untitled",
         content: content as Prisma.InputJsonValue | undefined,
         plainText,

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { extractPlainText } from "@/lib/content";
+import { newNoteId } from "@/lib/ids";
 
 export interface NoteDraft {
   title: string;
@@ -62,6 +63,9 @@ export function useNoteAutosave({ initialNoteId, draft, onCreated }: UseNoteAuto
   const draftRef = useRef(draft);
   const noteIdRef = useRef(initialNoteId);
   const onCreatedRef = useRef(onCreated);
+  // The id a new note will be created with, made up front so a create
+  // queued offline and the edits after it agree on it.
+  const pendingId = useRef<string | null>(null);
   const revision = useRef(0);
   const savedRevision = useRef(0);
   const inFlight = useRef<Promise<boolean> | null>(null);
@@ -90,9 +94,10 @@ export function useNoteAutosave({ initialNoteId, draft, onCreated }: UseNoteAuto
     // Tags are replaced wholesale on PATCH, so leave them out of routine
     // saves (the editor PATCHes them itself when they change).
     const { tags, ...rest } = current;
+    if (!id) pendingId.current ??= newNoteId();
     const body = JSON.stringify({
       ...rest,
-      ...(id ? {} : { tags }),
+      ...(id ? {} : { tags, id: pendingId.current }),
       title: current.title || "Untitled",
       audioUrl: current.audioUrl || null,
     });
