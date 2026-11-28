@@ -45,6 +45,7 @@ model Note {
   folder     Folder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
   tags       Tag[]
   versions   NoteVersion[]
+  embedding  NoteEmbedding?
   isFavorite Boolean  @default(false)
   isPinned   Boolean  @default(false) // Listed first in every view
   deletedAt  DateTime? // In the Trash since; purged after 30 days
@@ -87,6 +88,20 @@ model Tag {
   notes  Note[]
 
   @@unique([userId, name])
+  @@index([userId])
+}
+
+// Semantic-search vector for a note (pgvector, text-embedding-3-small).
+// Written with raw SQL in lib/embeddings.ts, refreshed when textHash shows
+// the note's text has changed.
+model NoteEmbedding {
+  noteId    String                       @id
+  note      Note                         @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  userId    String
+  textHash  String
+  embedding Unsupported("vector(1536)")
+  updatedAt DateTime                     @default(now())
+
   @@index([userId])
 }
 
