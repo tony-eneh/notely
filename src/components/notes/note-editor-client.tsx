@@ -36,6 +36,7 @@ import { extractPlainText, summarySourceHash } from "@/lib/content";
 import { exportFileName, plateToMarkdown } from "@/lib/markdown";
 import { downloadText } from "@/lib/download";
 import { aiAssist } from "@/lib/ai-assist";
+import { newHashtags } from "@/lib/hashtags";
 import { VoiceNoteRecorder, AudioPlayer } from "@/components/notes";
 import { useFolders } from "@/components/folders/folders-context";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -496,6 +497,11 @@ export function NoteEditorClient({
     const json = JSON.stringify(value);
     if (json === lastContentJson.current) return;
     lastContentJson.current = json;
+
+    // A #hashtag just finished in the text becomes a tag on the note.
+    const fresh = newHashtags(plainText, extractPlainText(value)).filter((t) => !tags.includes(t));
+    if (fresh.length && tags.length < 20) void handleTagsChange([...tags, ...fresh].slice(0, 20));
+
     setContent(value);
     markDirty();
   };
