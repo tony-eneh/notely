@@ -37,6 +37,7 @@ import { MoveToMenuItems } from "@/components/folders/move-to-menu";
 import { SaveStatus, useNoteAutosave } from "@/hooks/use-note-autosave";
 import { NoteActionsMenu } from "./note-actions-menu";
 import { TagInput } from "./tag-input";
+import { NOTE_TEMPLATES, type NoteTemplate } from "@/lib/templates";
 import type { PlateEditorHandle } from "@/components/editor/plate-editor";
 
 // Plate's NodeIdPlugin stamps random ids onto nodes, so a server render never
@@ -333,6 +334,17 @@ export function NoteEditorClient({
         variant: "destructive",
       });
     }
+  };
+
+  // Templates are offered only on a brand-new note that is still empty.
+  const showTemplates = isNew && !noteId && !title && !plainText;
+  const applyTemplate = (template: NoteTemplate) => {
+    const blocks = template.content();
+    setTitle(template.title());
+    setContent(blocks);
+    lastContentJson.current = JSON.stringify(blocks);
+    setEditorVersion((v) => v + 1);
+    markDirty();
   };
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -685,6 +697,22 @@ export function NoteEditorClient({
           />
 
           <TagInput value={tags} onChange={handleTagsChange} />
+
+          {showTemplates && (
+            <div className="mb-6 flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Start from a template:</span>
+              {NOTE_TEMPLATES.map((template) => (
+                <button
+                  key={template.id}
+                  type="button"
+                  onClick={() => applyTemplate(template)}
+                  className="rounded-full border border-border/60 px-3 py-1 text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                >
+                  {template.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Summary (if exists) */}
           {summary && (
