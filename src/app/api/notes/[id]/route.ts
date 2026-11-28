@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { extractPlainText } from "@/lib/content";
 import { resolveOwnedFolderId } from "@/lib/folders";
+import { audioKeyForUser, deleteNoteAudio } from "@/lib/storage";
 
 // GET /api/notes/[id] - Get a specific note
 export async function GET(
@@ -116,6 +117,14 @@ export async function PATCH(
       },
     });
 
+    // A new recording replaced the old one: the old file is unreachable now.
+    if (
+      audioUrl !== undefined &&
+      audioKeyForUser(existingNote.audioUrl, userId) !== audioKeyForUser(audioUrl, userId)
+    ) {
+      await deleteNoteAudio(existingNote.audioUrl, userId);
+    }
+
     return NextResponse.json(note);
   } catch (error) {
     console.error("[NOTE_PATCH]", error);
@@ -151,6 +160,7 @@ export async function DELETE(
     await db.note.delete({
       where: { id },
     });
+    await deleteNoteAudio(existingNote.audioUrl, userId);
 
     return NextResponse.json({ success: true });
   } catch (error) {

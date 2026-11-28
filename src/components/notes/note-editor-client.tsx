@@ -361,10 +361,24 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
     }
   };
 
+  // A note holds one recording, and a new one replaces it (the server then
+  // deletes the old file), so ask first.
+  const openVoiceRecorder = () => {
+    if (
+      audioUrl &&
+      !window.confirm(
+        "This note already has a voice recording. Recording again will replace it (the transcript stays). Continue?"
+      )
+    ) {
+      return;
+    }
+    setShowVoiceRecorder(true);
+  };
+
   useEffect(() => {
     shortcutHandlers.current = {
       complete: handleAiComplete,
-      voice: () => setShowVoiceRecorder(true),
+      voice: openVoiceRecorder,
     };
   });
 
@@ -469,7 +483,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
             </DropdownMenuContent>
           </DropdownMenu>
           <Button
-            onClick={() => setShowVoiceRecorder(true)}
+            onClick={openVoiceRecorder}
             variant="outline"
             size="sm"
             className="h-8"

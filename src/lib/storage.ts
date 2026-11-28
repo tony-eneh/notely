@@ -1,4 +1,12 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { resolveAudioUrl } from "@/lib/audio-url";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 // Voice notes live in a private Cloudflare R2 bucket. Notes store a stable
@@ -43,6 +51,59 @@ export async function putObject(key: string, body: Uint8Array, contentType: stri
       ContentType: contentType,
     })
   );
+}
+
+export async function deleteObject(key: string): Promise<void> {
+  await getClient().send(
+    new DeleteObjectCommand({ Bucket: requireEnv("R2_BUCKET"), Key: key })
+  );
+}
+
+/** Deletes every object under a prefix (e.g. all of one user's voice notes). */
+export async function deletePrefix(prefix: string): Promise<number> {
+  const bucket = requireEnv("R2_BUCKET");
+  let deleted = 0;
+  let token: string | undefined;
+
+  do {
+    const page = await getClient().send(
+      new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: token })
+    );
+    const keys = (page.Contents ?? []).flatMap((o) => (o.Key ? [{ Key: o.Key }] : []));
+    if (keys.length) {
+      await getClient().send(
+        new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: keys, Quiet: true } })
+      );
+      deleted += keys.length;
+    }
+    token = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (token);
+
+  return deleted;
+}
+
+/**
+ * The R2 key behind a note's stored audio URL, if it is one of this user's
+ * voice notes. Anything else (empty, foreign, malformed) gives null, so
+ * cleanup can never touch another user's files.
+ */
+export function audioKeyForUser(audioUrl: string | null | undefined, userId: string): string | null {
+  if (!audioUrl) return null;
+  const path = resolveAudioUrl(audioUrl);
+  if (!path.startsWith(AUDIO_ROUTE_PREFIX)) return null;
+  const key = decodeURIComponent(path.slice(AUDIO_ROUTE_PREFIX.length));
+  return key.startsWith(voiceNotePrefix(userId)) && !key.includes("..") ? key : null;
+}
+
+/** Best-effort delete of a note's recording; a failure only leaves an orphan. */
+export async function deleteNoteAudio(audioUrl: string | null | undefined, userId: string): Promise<void> {
+  const key = audioKeyForUser(audioUrl, userId);
+  if (!key) return;
+  try {
+    await deleteObject(key);
+  } catch (error) {
+    console.error("[STORAGE_DELETE]", key, error);
+  }
 }
 
 export function getSignedObjectUrl(key: string, options: { download?: boolean } = {}): Promise<string> {
