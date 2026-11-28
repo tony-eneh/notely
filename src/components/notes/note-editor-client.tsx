@@ -372,12 +372,12 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
             </Link>
           </Button>
           {!isOnline && (
-            <span className="text-xs text-amber-700 bg-amber-100 border border-amber-200 rounded-full px-2 py-0.5">
+            <span className="text-xs text-amber-700 bg-amber-100 border border-amber-200 dark:text-amber-300 dark:bg-amber-950/50 dark:border-amber-900 rounded-full px-2 py-0.5">
               Offline, changes will sync later
             </span>
           )}
           {queuedSync && isOnline && (
-            <span className="text-xs text-emerald-700 bg-emerald-100 border border-emerald-200 rounded-full px-2 py-0.5">
+            <span className="text-xs text-emerald-700 bg-emerald-100 border border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/50 dark:border-emerald-900 rounded-full px-2 py-0.5">
               Syncing queued changes…
             </span>
           )}
@@ -407,7 +407,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 text-indigo-600 hover:text-indigo-700"
+                className="h-8 text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
                 disabled={isCompleting || isSummarizing}
               >
                 {isCompleting || isSummarizing ? (
@@ -549,7 +549,7 @@ function SaveIndicator({
     );
   }
   if (status === "offline") {
-    return <span className="text-xs text-amber-700">Not saved yet (offline)</span>;
+    return <span className="text-xs text-amber-700 dark:text-amber-400">Not saved yet (offline)</span>;
   }
 
   let label: string | null = null;

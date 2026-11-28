@@ -186,7 +186,7 @@ export function EditorToolbar({ onAiSummarize, onAiComplete, isSummarizing }: Ed
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 gap-1.5 px-2 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
+                className="h-8 gap-1.5 px-2 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:text-indigo-300 dark:hover:bg-indigo-950/40"
               >
                 <Sparkles className="h-4 w-4" />
                 <span className="text-xs font-medium">AI</span>

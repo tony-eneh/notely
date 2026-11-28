@@ -164,12 +164,12 @@ export function NoteList({
       {(queuedSync || !isOnline) && (
         <div className="flex items-center gap-2 flex-wrap">
           {!isOnline && (
-            <span className="text-xs text-amber-700 bg-amber-100 border border-amber-200 rounded-full px-2 py-0.5">
-              Offline — changes will sync later
+            <span className="text-xs text-amber-700 bg-amber-100 border border-amber-200 dark:text-amber-300 dark:bg-amber-950/50 dark:border-amber-900 rounded-full px-2 py-0.5">
+              Offline, changes will sync later
             </span>
           )}
           {queuedSync && isOnline && (
-            <span className="text-xs text-emerald-700 bg-emerald-100 border border-emerald-200 rounded-full px-2 py-0.5">
+            <span className="text-xs text-emerald-700 bg-emerald-100 border border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/50 dark:border-emerald-900 rounded-full px-2 py-0.5">
               Syncing queued changes…
             </span>
           )}

@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/sidebar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CreateFolderDialog } from "./create-folder-dialog";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Folder } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -362,16 +363,19 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
               </span>
             </div>
           </div>
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            asChild
-            className="text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent"
-          >
-            <Link href="/settings">
-              <Settings className="h-4 w-4" />
-            </Link>
-          </Button>
+          <div className="flex items-center">
+            <ThemeToggle className="text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent" />
+            <Button
+              variant="ghost"
+              size="icon"
+              asChild
+              className="text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+            >
+              <Link href="/settings" onClick={closeMobile} aria-label="Settings">
+                <Settings className="h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
         </div>
       </SidebarFooter>
 
