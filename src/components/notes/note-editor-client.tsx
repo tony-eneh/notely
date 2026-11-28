@@ -558,44 +558,92 @@ export function NoteEditorClient({
     markDirty();
   };
 
+  // Continue writing streams into a suggestion card; nothing touches the
+  // note until it is accepted.
+  const [suggestion, setSuggestion] = useState<{ text: string; done: boolean } | null>(null);
+  const suggestionAbort = useRef<AbortController | null>(null);
+
   const handleAiComplete = async () => {
     if (isCompleting) return;
 
     setIsCompleting(true);
+    setSuggestion({ text: "", done: false });
+    const controller = new AbortController();
+    suggestionAbort.current = controller;
+    const request = {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content }),
+      signal: controller.signal,
+    };
 
     try {
-      const response = await fetch("/api/ai/complete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content }),
-      });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
+      const response = await fetch("/api/ai/complete/stream", request);
+      if (!response.ok || !response.body) {
+        const data = await response.json().catch(() => ({}));
         throw new Error(data.error || "Failed to continue writing.");
       }
-      if (!data.completion?.trim()) {
-        throw new Error("The AI returned an empty continuation.");
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let text = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        text += decoder.decode(value, { stream: true });
+        setSuggestion({ text, done: false });
       }
 
-      appendBlocks(data.completion, "cursor");
-
-      toast({
-        title: "Continued writing",
-        description: "AI added a continuation to your note.",
-      });
+      // A stream that ends empty hides the reason (quota, bad key, ...);
+      // the non-streaming route reports it.
+      if (!text.trim()) {
+        const retry = await fetch("/api/ai/complete", request);
+        const data = await retry.json().catch(() => ({}));
+        if (!retry.ok) throw new Error(data.error || "Failed to continue writing.");
+        if (!data.completion?.trim()) throw new Error("The AI returned an empty continuation.");
+        text = data.completion;
+      }
+      setSuggestion({ text: text.trim(), done: true });
     } catch (error) {
+      if (controller.signal.aborted) return;
+      setSuggestion(null);
       toast({
         title: "Couldn't continue writing",
-        description:
-          error instanceof Error ? error.message : "Please try again.",
+        description: error instanceof Error ? error.message : "Please try again.",
         variant: "destructive",
       });
     } finally {
+      if (suggestionAbort.current === controller) suggestionAbort.current = null;
       setIsCompleting(false);
     }
   };
+
+  const acceptSuggestion = () => {
+    if (!suggestion?.done || !suggestion.text) return;
+    appendBlocks(suggestion.text, "cursor");
+    setSuggestion(null);
+  };
+  const discardSuggestion = () => {
+    suggestionAbort.current?.abort();
+    setSuggestion(null);
+  };
+
+  // Tab accepts and Esc discards while a suggestion is showing.
+  useEffect(() => {
+    if (!suggestion) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        discardSuggestion();
+      } else if (e.key === "Tab" && suggestion.done) {
+        e.preventDefault();
+        acceptSuggestion();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  });
 
   // A note holds one recording, and a new one replaces it (the server then
   // deletes the old file), so ask first.
@@ -845,6 +893,34 @@ export function NoteEditorClient({
         onOpenChange={setHistoryOpen}
         onRestore={restoreVersion}
       />
+
+      {suggestion && (
+        <div
+          className="fixed bottom-6 left-1/2 z-50 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 rounded-xl border bg-popover p-4 shadow-xl"
+          role="dialog"
+          aria-label="AI suggestion"
+        >
+          <div className="mb-2 flex items-center gap-2 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+            {suggestion.done ? <Sparkles className="h-3.5 w-3.5" /> : <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {suggestion.done ? "Suggested continuation" : "AI is writing..."}
+          </div>
+          <p className="max-h-60 overflow-y-auto whitespace-pre-wrap text-sm text-foreground/80" aria-live="polite">
+            {suggestion.text || "\u00a0"}
+            {!suggestion.done && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-foreground/40 align-text-bottom" />}
+          </p>
+          <div className="mt-3 flex items-center justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={discardSuggestion}>
+              Discard <kbd className="ml-1.5 text-[10px] text-muted-foreground">Esc</kbd>
+            </Button>
+            <Button size="sm" variant="outline" disabled={!suggestion.done} onClick={() => void handleAiComplete()}>
+              Try again
+            </Button>
+            <Button size="sm" disabled={!suggestion.done} onClick={acceptSuggestion}>
+              Insert <kbd className="ml-1.5 text-[10px] opacity-70">Tab</kbd>
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Voice Note Recorder Modal */}
       {showVoiceRecorder && (
