@@ -67,6 +67,27 @@ export async function deleteObject(key: string): Promise<void> {
   );
 }
 
+/** Lists objects under a prefix with their age, a page at a time. */
+export async function listObjects(
+  prefix: string,
+  continuationToken?: string
+): Promise<{ objects: { key: string; modified: Date }[]; next?: string }> {
+  const page = await getClient().send(
+    new ListObjectsV2Command({
+      Bucket: requireEnv("R2_BUCKET"),
+      Prefix: prefix,
+      ContinuationToken: continuationToken,
+      MaxKeys: 1000,
+    })
+  );
+  return {
+    objects: (page.Contents ?? []).flatMap((o) =>
+      o.Key ? [{ key: o.Key, modified: o.LastModified ?? new Date() }] : []
+    ),
+    next: page.IsTruncated ? page.NextContinuationToken : undefined,
+  };
+}
+
 /** Deletes every object under a prefix (e.g. all of one user's voice notes). */
 export async function deletePrefix(prefix: string): Promise<number> {
   const bucket = requireEnv("R2_BUCKET");
