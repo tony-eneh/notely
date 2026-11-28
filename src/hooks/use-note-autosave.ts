@@ -160,6 +160,16 @@ export function useNoteAutosave({ initialNoteId, draft, onCreated }: UseNoteAuto
     }, AUTOSAVE_DELAY_MS);
   }, [saveNow]);
 
+  /** Forgets unsaved changes, e.g. once the note has been deleted. */
+  const discard = useCallback(() => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    savedRevision.current = revision.current;
+    setIsDirty(false);
+  }, []);
+
   // Flush instead of dropping the pending save when the user leaves: client
   // navigation unmounts us, closing the tab fires pagehide, and switching away
   // on mobile often kills the page without either.
@@ -196,5 +206,5 @@ export function useNoteAutosave({ initialNoteId, draft, onCreated }: UseNoteAuto
     };
   }, [saveNow]);
 
-  return { noteId, status, isDirty, lastSavedAt, markDirty, saveNow };
+  return { noteId, status, isDirty, lastSavedAt, markDirty, saveNow, discard };
 }

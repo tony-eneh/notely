@@ -31,6 +31,7 @@ import { VoiceNoteRecorder, AudioPlayer } from "@/components/notes";
 import { useFolders } from "@/components/folders/folders-context";
 import { MoveToMenuItems } from "@/components/folders/move-to-menu";
 import { SaveStatus, useNoteAutosave } from "@/hooks/use-note-autosave";
+import { NoteActionsMenu } from "./note-actions-menu";
 
 // Plate's NodeIdPlugin stamps random ids onto nodes, so a server render never
 // matches the client one and React throws away the whole tree on hydration.
@@ -101,7 +102,11 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
     };
   }, [router]);
 
-  const { noteId, status, isDirty, markDirty, saveNow } = useNoteAutosave({
+  const [isFavorite, setIsFavorite] = useState(note?.isFavorite ?? false);
+  const [isArchived, setIsArchived] = useState(note?.isArchived ?? false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  const { noteId, status, isDirty, markDirty, saveNow, discard } = useNoteAutosave({
     initialNoteId: note?.id,
     draft: {
       title,
@@ -381,6 +386,11 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
               Syncing queued changes…
             </span>
           )}
+          {isArchived && (
+            <span className="text-xs text-muted-foreground bg-muted rounded-full px-2 py-0.5">
+              Archived
+            </span>
+          )}
           <SaveIndicator status={status} isDirty={isDirty} onRetry={handleSave} />
         </div>
         <div className="flex items-center gap-2">
@@ -456,6 +466,24 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
               </>
             )}
           </Button>
+          <NoteActionsMenu
+            noteId={noteId}
+            title={title}
+            isFavorite={isFavorite}
+            isArchived={isArchived}
+            onFavoriteChange={setIsFavorite}
+            onArchiveChange={(archived) => {
+              setIsArchived(archived);
+              countsChanged.current = true;
+            }}
+            onDeleted={() => {
+              discard();
+              countsChanged.current = true;
+              router.push(backHref);
+            }}
+            confirmDeleteOpen={confirmDeleteOpen}
+            onConfirmDeleteOpenChange={setConfirmDeleteOpen}
+          />
         </div>
       </div>
 
