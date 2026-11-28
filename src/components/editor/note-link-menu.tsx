@@ -60,7 +60,7 @@ export function NoteLinkMenu() {
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const params = new URLSearchParams();
+        const params = new URLSearchParams({ limit: "8" });
         if (query.trim()) params.set("q", query.trim());
         const response = await fetch(`/api/notes?${params}`, { signal: controller.signal });
         if (response.ok) {

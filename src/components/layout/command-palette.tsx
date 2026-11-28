@@ -81,7 +81,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch(`/api/notes?q=${encodeURIComponent(trimmed)}`, {
+        const response = await fetch(`/api/notes?limit=8&q=${encodeURIComponent(trimmed)}`, {
           signal: controller.signal,
         });
         if (!response.ok) return;
