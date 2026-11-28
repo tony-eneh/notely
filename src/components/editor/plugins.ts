@@ -13,7 +13,15 @@ import { BlockquotePlugin } from "@udecode/plate-block-quote/react";
 import { CodeBlockPlugin, CodeLinePlugin } from "@udecode/plate-code-block/react";
 import { HorizontalRulePlugin } from "@udecode/plate-horizontal-rule/react";
 import { LinkPlugin } from "@udecode/plate-link/react";
-import { ListPlugin, BulletedListPlugin, NumberedListPlugin, ListItemPlugin } from "@udecode/plate-list/react";
+import {
+  ListPlugin,
+  BulletedListPlugin,
+  NumberedListPlugin,
+  ListItemPlugin,
+  TodoListPlugin,
+} from "@udecode/plate-list/react";
+import { AutoformatPlugin } from "@udecode/plate-autoformat/react";
+import { autoformatRules } from "./autoformat-rules";
 
 // Notion-like features
 import { NodeIdPlugin } from "@udecode/plate-node-id";
@@ -31,6 +39,7 @@ import {
   UlElement,
   OlElement,
   LiElement,
+  TodoListElement,
   LinkElement,
   BoldLeaf,
   ItalicLeaf,
@@ -96,6 +105,9 @@ export const listPlugins = [
   ListItemPlugin.configure({
     render: { node: LiElement },
   }),
+  TodoListPlugin.configure({
+    render: { node: TodoListElement },
+  }),
 ];
 
 // Link plugin with custom component
@@ -124,6 +136,10 @@ export const notionLikePlugins = [
     options: {
       type: ParagraphPlugin.key,
     },
+  }),
+  // Markdown-style shortcuts while typing (rules in autoformat-rules.ts).
+  AutoformatPlugin.configure({
+    options: { enableUndoOnDelete: true, rules: autoformatRules },
   }),
 ];
 

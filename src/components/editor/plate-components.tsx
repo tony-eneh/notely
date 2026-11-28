@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import { useTodoListElement, useTodoListElementState } from "@udecode/plate-list/react";
+import type { TTodoListItemElement } from "@udecode/plate-list";
 import { cn } from "@/lib/utils";
 
 // Filter out Plate internal props that shouldn't be passed to DOM elements
@@ -143,6 +145,35 @@ export function LiElement(props: ElementProps) {
     <li className={cn("my-1", className)} {...attributes} {...rest}>
       {children}
     </li>
+  );
+}
+
+// Checklist item ("[] " or "/To-do"). The checkbox sits outside the editable
+// text so clicking it toggles the item instead of moving the cursor.
+export function TodoListElement(props: ElementProps & { element: TTodoListItemElement }) {
+  const state = useTodoListElementState({ element: props.element });
+  const { checkboxProps } = useTodoListElement(state);
+  const { attributes, children, className, ...rest } = filterPlateProps(props);
+  return (
+    <div className={cn("flex items-start gap-2 py-1", className)} {...attributes} {...rest}>
+      <span contentEditable={false} className="flex h-[1.6em] select-none items-center">
+        <input
+          type="checkbox"
+          checked={checkboxProps.checked}
+          onChange={(e) => checkboxProps.onCheckedChange(e.target.checked)}
+          aria-label={checkboxProps.checked ? "Mark as not done" : "Mark as done"}
+          className="h-4 w-4 cursor-pointer accent-primary"
+        />
+      </span>
+      <span
+        className={cn(
+          "min-w-0 flex-1",
+          checkboxProps.checked && "text-muted-foreground line-through"
+        )}
+      >
+        {children}
+      </span>
+    </div>
   );
 }
 

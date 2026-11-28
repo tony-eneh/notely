@@ -10,6 +10,7 @@ import {
   Code,
   Minus,
   Type,
+  ListChecks,
 } from "lucide-react";
 import { useEditorRef } from "@udecode/plate/react";
 
@@ -77,6 +78,13 @@ export const slashMenuItems: SlashMenuItem[] = [
     description: "Capture a code snippet",
     icon: <Code className="h-4 w-4" />,
     type: "code_block",
+  },
+  {
+    key: "todo",
+    label: "To-do list",
+    description: "Track tasks with checkboxes",
+    icon: <ListChecks className="h-4 w-4" />,
+    type: "action_item",
   },
   {
     key: "hr",
