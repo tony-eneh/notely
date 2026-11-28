@@ -40,7 +40,13 @@ Run `migrate dev` against a local or branch database only, never production: it 
 On Vercel, committed migrations apply automatically. The build command in `vercel.json` runs `prisma migrate deploy` after `next build` succeeds, and Prisma connects through `DATABASE_URL_UNPOOLED` (`directUrl` in the schema). A failed build never migrates, and a failed migration fails the deployment.
 
 - **Production** (`main`) migrates the main Neon branch.
-- **Preview** deployments get their own Neon branch, `preview/<git-branch>`, created from main by the Neon integration. Preview migrations never touch production data.
+- **Preview** deployments all share one long-lived Neon branch, `preview`. Its `DATABASE_URL` and `DATABASE_URL_UNPOOLED` are set by hand as Preview-only variables; the Neon integration is connected to Production and Development only. Preview migrations never touch production data.
+
+To refresh the preview branch with a copy of production's current schema and data:
+
+```bash
+neonctl branches reset preview --parent --project-id square-fog-51482525
+```
 
 ### 4. Run Development Server
 

@@ -262,7 +262,7 @@ NEXT_PUBLIC_CLERK_SIGN_UP_URL="/sign-up"
 2. **Prisma logs:** Enable with `log: ['query']` in db.ts
 3. **Console prefixes:** Look for `[ROUTE_NAME]` in logs
 4. **Type errors:** Run `npx tsc --noEmit` to check TypeScript errors
-5. **Database sync:** Schema changes go through migrations in `prisma/migrations`; don't use `prisma db push` against production. Vercel applies them with `prisma migrate deploy` after a successful build (see `vercel.json`); previews run against their own Neon branch
+5. **Database sync:** Schema changes go through migrations in `prisma/migrations`; don't use `prisma db push` against production. Vercel applies them with `prisma migrate deploy` after a successful build (see `vercel.json`); previews share the long-lived `preview` Neon branch
 
 ### When Modifying the Editor
 
