@@ -37,15 +37,20 @@ function renderLeaf(leaf: Leaf, key: number) {
   return <Fragment key={key}>{node}</Fragment>;
 }
 
-function renderChildren(children: unknown[] | undefined): React.ReactNode {
-  return (children ?? []).map((child, i) => renderNode(child, i));
+interface RenderOptions {
+  /** May load the owner's uploaded images (print view, not shared pages). */
+  privateImages: boolean;
 }
 
-function renderNode(node: unknown, key: number): React.ReactNode {
+function renderChildren(children: unknown[] | undefined, opts: RenderOptions): React.ReactNode {
+  return (children ?? []).map((child, i) => renderNode(child, i, opts));
+}
+
+function renderNode(node: unknown, key: number, opts: RenderOptions): React.ReactNode {
   if (isLeaf(node)) return renderLeaf(node, key);
   if (!node || typeof node !== "object") return null;
   const el = node as Element;
-  const children = renderChildren(el.children);
+  const children = renderChildren(el.children, opts);
 
   switch (el.type) {
     case "h1":
@@ -64,7 +69,7 @@ function renderNode(node: unknown, key: number): React.ReactNode {
       return (
         <pre key={key} className="my-3 overflow-x-auto rounded-lg bg-muted p-4 font-mono text-sm">
           {(el.children ?? []).map((line, i) => (
-            <div key={i}>{renderChildren((line as Element).children)}</div>
+            <div key={i}>{renderChildren((line as Element).children, opts)}</div>
           ))}
         </pre>
       );
@@ -73,7 +78,10 @@ function renderNode(node: unknown, key: number): React.ReactNode {
     case "img": {
       // Uploaded images are private to the owner, so a shared page can only
       // show images that live on the open web.
-      const src = safeHref(el.url);
+      const src =
+        opts.privateImages && typeof el.url === "string" && el.url.startsWith("/api/images/")
+          ? el.url
+          : safeHref(el.url);
       return src && !src.startsWith("mailto:") ? (
         // eslint-disable-next-line @next/next/no-img-element -- arbitrary external image
         <img key={key} src={src} alt="" loading="lazy" className="my-3 max-h-[480px] max-w-full rounded-lg border" />
@@ -134,7 +142,19 @@ function renderNode(node: unknown, key: number): React.ReactNode {
   }
 }
 
-export function NoteRenderer({ content }: { content: unknown }) {
+export function NoteRenderer({
+  content,
+  privateImages = false,
+}: {
+  content: unknown;
+  /** Show the owner's uploaded images (only where the owner is signed in). */
+  privateImages?: boolean;
+}) {
   const blocks = Array.isArray(content) ? content : [];
-  return <div className="text-[16px] leading-[1.6] text-foreground">{blocks.map(renderNode)}</div>;
+  const opts = { privateImages };
+  return (
+    <div className="text-[16px] leading-[1.6] text-foreground">
+      {blocks.map((block, i) => renderNode(block, i, opts))}
+    </div>
+  );
 }

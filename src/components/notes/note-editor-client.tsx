@@ -878,6 +878,12 @@ export function NoteEditorClient({
             isTrashed={isTrashed}
             onExport={() => downloadText(exportFileName(title), plateToMarkdown(content, title))}
             onShowHistory={() => setHistoryOpen(true)}
+            onPrint={async () => {
+              // The print view reads the saved note, so save first.
+              const tab = window.open("about:blank", "_blank");
+              await saveNow();
+              if (tab && noteId) tab.location.href = `/print/${noteId}`;
+            }}
             confirmDeleteOpen={confirmDeleteOpen}
             onConfirmDeleteOpenChange={setConfirmDeleteOpen}
           />

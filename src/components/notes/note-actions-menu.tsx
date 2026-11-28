@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, ArchiveRestore, Copy, FileDown, History, Loader2, MoreHorizontal, Star, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, FileDown, History, Loader2, MoreHorizontal, Printer, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,8 @@ interface NoteActionsMenuProps {
   onExport?: () => void;
   /** Opens the version history. */
   onShowHistory?: () => void;
+  /** Opens the print view, to save as PDF. */
+  onPrint?: () => void;
   /** In the Trash: delete means delete forever, after confirmation. */
   isTrashed?: boolean;
   /** Lets keyboard shortcuts open the delete confirmation. */
@@ -70,6 +72,7 @@ export function NoteActionsMenu({
   isTrashed = false,
   onExport,
   onShowHistory,
+  onPrint,
   confirmDeleteOpen,
   onConfirmDeleteOpenChange,
 }: NoteActionsMenuProps) {
@@ -201,6 +204,12 @@ export function NoteActionsMenu({
             <DropdownMenuItem onClick={onExport} className="gap-2">
               <FileDown className="h-4 w-4" />
               Export as Markdown
+            </DropdownMenuItem>
+          )}
+          {onPrint && (
+            <DropdownMenuItem onClick={onPrint} className="gap-2">
+              <Printer className="h-4 w-4" />
+              Export as PDF
             </DropdownMenuItem>
           )}
           {onShowHistory && (
