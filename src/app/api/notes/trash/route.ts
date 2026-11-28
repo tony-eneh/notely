@@ -13,7 +13,7 @@ export async function DELETE() {
 
     const trashed = await db.note.findMany({
       where: { userId, deletedAt: { not: null } },
-      select: { id: true, audioUrl: true },
+      select: { id: true, audioUrl: true, content: true },
     });
     await hardDeleteNotes(userId, trashed);
 

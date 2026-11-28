@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { Webhook } from "svix";
 import { WebhookEvent } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
-import { deletePrefix, voiceNotePrefix } from "@/lib/storage";
+import { deletePrefix, imagePrefix, voiceNotePrefix } from "@/lib/storage";
 
 export async function POST(request: Request) {
   // Get the webhook secret from environment
@@ -93,10 +93,12 @@ export async function POST(request: Request) {
         // User might not exist in our database
       });
 
-      // Their recordings live in R2, outside the database cascade.
-      await deletePrefix(voiceNotePrefix(id)).catch((error) =>
-        console.error("[WEBHOOK] voice note cleanup failed", id, error)
-      );
+      // Their recordings and images live in R2, outside the database cascade.
+      for (const prefix of [voiceNotePrefix(id), imagePrefix(id)]) {
+        await deletePrefix(prefix).catch((error) =>
+          console.error("[WEBHOOK] storage cleanup failed", prefix, error)
+        );
+      }
 
       console.log(`User ${id} deleted`);
     }

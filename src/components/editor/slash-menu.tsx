@@ -11,6 +11,7 @@ import {
   Minus,
   Type,
   ListChecks,
+  ImageIcon,
 } from "lucide-react";
 import { useEditorRef } from "@udecode/plate/react";
 
@@ -85,6 +86,13 @@ export const slashMenuItems: SlashMenuItem[] = [
     description: "Track tasks with checkboxes",
     icon: <ListChecks className="h-4 w-4" />,
     type: "action_item",
+  },
+  {
+    key: "img",
+    label: "Image",
+    description: "Upload a picture (or paste / drop one)",
+    icon: <ImageIcon className="h-4 w-4" />,
+    type: "img",
   },
   {
     key: "hr",

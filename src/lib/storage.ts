@@ -42,6 +42,14 @@ export function voiceNotePrefix(userId: string): string {
   return `voice-notes/${userId}/`;
 }
 
+// Images in notes follow the same pattern: private objects, served through
+// an owner-checked app route that redirects to a short-lived signed URL.
+export const IMAGE_ROUTE_PREFIX = "/api/images/";
+
+export function imagePrefix(userId: string): string {
+  return `images/${userId}/`;
+}
+
 export async function putObject(key: string, body: Uint8Array, contentType: string): Promise<void> {
   await getClient().send(
     new PutObjectCommand({

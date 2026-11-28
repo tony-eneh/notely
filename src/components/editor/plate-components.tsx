@@ -177,6 +177,28 @@ export function TodoListElement(props: ElementProps & { element: TTodoListItemEl
   );
 }
 
+// Image (a void block): the picture is not editable text, the hidden
+// children keep Slate's selection model happy.
+export function ImageElement(props: ElementProps & { element: { url?: string; alt?: string } }) {
+  const { element } = props;
+  const { attributes, children, className, ...rest } = filterPlateProps(props);
+  return (
+    <div className={cn("my-3", className)} {...attributes} {...rest}>
+      <div contentEditable={false} className="select-none">
+        {/* eslint-disable-next-line @next/next/no-img-element -- private, signed R2 URLs */}
+        <img
+          src={element.url}
+          alt={element.alt ?? ""}
+          loading="lazy"
+          draggable={false}
+          className="max-h-[480px] max-w-full rounded-lg border border-border/60"
+        />
+      </div>
+      {children}
+    </div>
+  );
+}
+
 // Link
 export function LinkElement(props: ElementProps & { element?: { url?: string } }) {
   const { element } = props; // Get element before filtering (it's filtered out by filterPlateProps)

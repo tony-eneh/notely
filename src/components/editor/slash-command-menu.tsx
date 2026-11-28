@@ -4,6 +4,9 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useEditorRef } from "@udecode/plate/react";
 import { cn } from "@/lib/utils";
 import { slashMenuItems, SlashMenuItem } from "./slash-menu";
+import { insertImage } from "@udecode/plate-media";
+import { uploadImageFile } from "@/lib/image-upload";
+import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 
 export function SlashCommandMenu() {
@@ -30,7 +33,27 @@ export function SlashCommandMenu() {
     }
 
     // Handle different block types using Plate's transform API
-    if (item.type === "hr") {
+    if (item.type === "img") {
+      // Pick a file, upload it, then put the image where the cursor was.
+      const at = editor.selection;
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/png,image/jpeg,image/gif,image/webp";
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        try {
+          const url = await uploadImageFile(file, file.name);
+          if (at) editor.tf.select(at);
+          insertImage(editor, url);
+        } catch (error) {
+          toast.error("Couldn't add the image", {
+            description: error instanceof Error ? error.message : undefined,
+          });
+        }
+      };
+      input.click();
+    } else if (item.type === "hr") {
       // Insert horizontal rule
       editor.tf.insertNodes({
         type: "hr",

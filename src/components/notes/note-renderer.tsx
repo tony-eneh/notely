@@ -70,6 +70,19 @@ function renderNode(node: unknown, key: number): React.ReactNode {
       );
     case "hr":
       return <hr key={key} className="my-6 border-border" />;
+    case "img": {
+      // Uploaded images are private to the owner, so a shared page can only
+      // show images that live on the open web.
+      const src = safeHref(el.url);
+      return src && !src.startsWith("mailto:") ? (
+        // eslint-disable-next-line @next/next/no-img-element -- arbitrary external image
+        <img key={key} src={src} alt="" loading="lazy" className="my-3 max-h-[480px] max-w-full rounded-lg border" />
+      ) : (
+        <p key={key} className="my-3 rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
+          Image (only visible to the note&apos;s owner)
+        </p>
+      );
+    }
     case "ul":
       return <ul key={key} className="my-2 list-disc pl-6">{children}</ul>;
     case "ol":

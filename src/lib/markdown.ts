@@ -11,7 +11,7 @@ type Leaf = {
   strikethrough?: boolean;
   code?: boolean;
 };
-type Element = { type: string; children: Node[]; url?: string; checked?: boolean };
+type Element = { type: string; children: Node[]; url?: string; checked?: boolean; alt?: string };
 type Node = Leaf | Element;
 
 const isLeaf = (n: unknown): n is Leaf =>
@@ -92,6 +92,8 @@ function blockToMarkdown(block: Node): string {
         .join("\n")}\n\`\`\``;
     case "hr":
       return "---";
+    case "img":
+      return `![${block.alt ?? ""}](${block.url ?? ""})`;
     case "ul":
     case "ol":
       return listToMarkdown(block, 0).join("\n");
@@ -216,6 +218,14 @@ export function markdownToPlate(markdown: string): { title?: string; content: El
       flushParagraph();
       const level = Math.min(heading[1].length, 3);
       blocks.push({ type: `h${level}`, children: parseInline(heading[2]) });
+      i++;
+      continue;
+    }
+
+    const image = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+    if (image) {
+      flushParagraph();
+      blocks.push({ type: "img", url: image[2], alt: image[1] || undefined, children: [{ text: "" }] });
       i++;
       continue;
     }

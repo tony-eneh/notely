@@ -71,6 +71,15 @@ describe("markdownToPlate", () => {
   });
 });
 
+describe("images", () => {
+  it("round-trips an image block", () => {
+    const doc = [{ type: "img", url: "/api/images/images/u1/a.png", alt: "chart", children: [{ text: "" }] }];
+    const md = plateToMarkdown(doc);
+    expect(md).toBe("![chart](/api/images/images/u1/a.png)\n");
+    expect(markdownToPlate(md).content).toEqual(doc);
+  });
+});
+
 describe("parseInline", () => {
   it("wraps inline links in text nodes", () => {
     const nodes = parseInline("[x](https://a)");

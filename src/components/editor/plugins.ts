@@ -21,6 +21,8 @@ import {
   TodoListPlugin,
 } from "@udecode/plate-list/react";
 import { AutoformatPlugin } from "@udecode/plate-autoformat/react";
+import { ImagePlugin } from "@udecode/plate-media/react";
+import { uploadImageForEditor } from "@/lib/image-upload";
 import { autoformatRules } from "./autoformat-rules";
 
 // Notion-like features
@@ -40,6 +42,7 @@ import {
   OlElement,
   LiElement,
   TodoListElement,
+  ImageElement,
   LinkElement,
   BoldLeaf,
   ItalicLeaf,
@@ -90,6 +93,11 @@ export const blockPlugins = [
   }),
   HorizontalRulePlugin.configure({
     render: { node: HrElement },
+  }),
+  // Pasted or dropped images are uploaded to R2 rather than stored inline.
+  ImagePlugin.configure({
+    options: { uploadImage: uploadImageForEditor },
+    render: { node: ImageElement },
   }),
 ];
 
