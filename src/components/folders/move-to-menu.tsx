@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, FolderClosed, FolderInput, FolderMinus } from "lucide-react";
+import { Check, FolderInput, FolderMinus } from "lucide-react";
+import { FolderIcon } from "./folder-icon";
 
 import {
   DropdownMenuItem,
@@ -44,10 +45,7 @@ export function MoveToMenuItems({ currentFolderId, onMove }: MoveToMenuItemsProp
           disabled={folder.id === currentFolderId}
           onClick={() => onMove(folder.id)}
         >
-          <FolderClosed
-            className="h-4 w-4"
-            style={{ color: folder.color || "var(--primary)" }}
-          />
+          <FolderIcon icon={folder.icon} color={folder.color} className="h-4 w-4" />
           <span className="flex-1 truncate">{folder.name}</span>
           {folder.id === currentFolderId && <Check className="h-3.5 w-3.5" />}
         </DropdownMenuItem>

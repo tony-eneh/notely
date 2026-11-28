@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { FOLDER_COLORS } from "@/lib/folder-colors";
+import { FOLDER_COLORS, isFolderIcon } from "@/lib/folder-colors";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,7 +23,19 @@ export async function PATCH(request: Request, { params }: Params) {
     }
 
     const body = await request.json().catch(() => ({}));
-    const data: { name?: string; color?: string | null; parentId?: string | null } = {};
+    const data: {
+      name?: string;
+      color?: string | null;
+      icon?: string | null;
+      parentId?: string | null;
+    } = {};
+
+    if (body.icon !== undefined) {
+      if (body.icon !== null && !isFolderIcon(body.icon)) {
+        return NextResponse.json({ error: "Unknown icon" }, { status: 400 });
+      }
+      data.icon = body.icon === "folder" ? null : body.icon;
+    }
 
     if (body.name !== undefined) {
       const name = typeof body.name === "string" ? body.name.trim() : "";

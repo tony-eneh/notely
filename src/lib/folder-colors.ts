@@ -11,3 +11,26 @@ export const FOLDER_COLORS: readonly string[] = [
   "#d97ab0", // pink
   "#9a8c7a", // stone
 ];
+
+// Icon names a collection can use (rendered by components/folders/folder-icon).
+export const FOLDER_ICON_NAMES = [
+  "folder",
+  "book",
+  "briefcase",
+  "code",
+  "dumbbell",
+  "graduation",
+  "heart",
+  "home",
+  "lightbulb",
+  "music",
+  "palette",
+  "plane",
+  "cart",
+  "star",
+  "food",
+] as const;
+export type FolderIconName = (typeof FOLDER_ICON_NAMES)[number];
+
+export const isFolderIcon = (value: unknown): value is FolderIconName =>
+  typeof value === "string" && (FOLDER_ICON_NAMES as readonly string[]).includes(value);

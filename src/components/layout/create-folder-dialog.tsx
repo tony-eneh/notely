@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { FOLDER_COLORS } from "@/lib/folder-colors";
+import { FOLDER_ICONS } from "@/components/folders/folder-icon";
 import { cn } from "@/lib/utils";
 
 export interface FolderDialogTarget {
@@ -23,6 +24,7 @@ export interface FolderDialogTarget {
   id?: string;
   name?: string;
   color?: string | null;
+  icon?: string | null;
   /** For a new sub-collection: the parent it goes under. */
   parentId?: string | null;
   parentName?: string;
@@ -59,6 +61,7 @@ function FolderForm({ target, onDone }: { target: FolderDialogTarget | null; onD
   const isEdit = Boolean(target?.id);
   const [name, setName] = useState(target?.name ?? "");
   const [color, setColor] = useState<string | null>(target?.color ?? null);
+  const [icon, setIcon] = useState<string>(target?.icon ?? "folder");
   const [isSaving, setIsSaving] = useState(false);
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -74,6 +77,7 @@ function FolderForm({ target, onDone }: { target: FolderDialogTarget | null; onD
         body: JSON.stringify({
           name: trimmed,
           color,
+          icon,
           ...(isEdit ? {} : { parentId: target?.parentId ?? null }),
         }),
       });
@@ -112,7 +116,7 @@ function FolderForm({ target, onDone }: { target: FolderDialogTarget | null; onD
           {target?.parentId && !isEdit
             ? `Inside “${target.parentName ?? "collection"}”.`
             : isEdit
-              ? "Rename it or pick a colour."
+              ? "Rename it, or pick an icon and colour."
               : "Group related notes together under a name."}
         </DialogDescription>
       </DialogHeader>
@@ -124,6 +128,25 @@ function FolderForm({ target, onDone }: { target: FolderDialogTarget | null; onD
           maxLength={60}
           autoFocus
         />
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Icon">
+          {FOLDER_ICONS.map(({ name: iconName, Icon }) => (
+            <button
+              key={iconName}
+              type="button"
+              role="radio"
+              aria-checked={icon === iconName}
+              aria-label={iconName}
+              title={iconName}
+              onClick={() => setIcon(iconName)}
+              className={cn(
+                "flex h-8 w-8 items-center justify-center rounded-md border transition-colors",
+                icon === iconName ? "border-primary bg-primary/10" : "border-transparent hover:bg-accent"
+              )}
+            >
+              <Icon className="h-4 w-4" style={{ color: color || "var(--primary)" }} />
+            </button>
+          ))}
+        </div>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Colour">
           <ColorSwatch label="Default" selected={color === null} onSelect={() => setColor(null)} />
           {FOLDER_COLORS.map((c) => (

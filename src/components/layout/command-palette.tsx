@@ -6,7 +6,6 @@ import { useTheme } from "next-themes";
 import {
   Archive,
   FileText,
-  FolderClosed,
   Hash,
   Keyboard,
   Moon,
@@ -33,6 +32,7 @@ import {
 } from "@/components/ui/command";
 import { useFolders } from "@/components/folders/folders-context";
 import { OPEN_SHORTCUTS_EVENT } from "@/lib/shortcuts";
+import { FolderIcon } from "@/components/folders/folder-icon";
 
 interface NoteHit {
   id: string;
@@ -265,7 +265,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               value={`collection ${folder.name} ${folder.id}`}
               onSelect={() => go(`/notes?folderId=${folder.id}`)}
             >
-              <FolderClosed style={{ color: folder.color || "var(--primary)" }} />
+              <FolderIcon icon={folder.icon} color={folder.color} />
               {folder.name}
             </CommandItem>
           ))}

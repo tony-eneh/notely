@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { ensureUser } from "@/lib/user";
-import { FOLDER_COLORS } from "@/lib/folder-colors";
+import { FOLDER_COLORS, isFolderIcon } from "@/lib/folder-colors";
 
 // GET /api/folders - Get the current user's folders
 export async function GET() {
@@ -90,6 +90,7 @@ export async function POST(request: Request) {
           typeof body.color === "string" && FOLDER_COLORS.includes(body.color)
             ? body.color
             : null,
+        icon: isFolderIcon(body.icon) && body.icon !== "folder" ? body.icon : null,
       },
       include: {
         children: true,

@@ -42,6 +42,7 @@ import { CreateFolderDialog, type FolderDialogTarget } from "./create-folder-dia
 import { DeleteFolderDialog } from "./delete-folder-dialog";
 import { FolderItemMenu } from "./folder-item-menu";
 import { TagItemMenu } from "./tag-item-menu";
+import { FolderIcon } from "@/components/folders/folder-icon";
 import { useFolders } from "@/components/folders/folders-context";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { useClerkTheme } from "@/components/theme/clerk-theme";
@@ -96,7 +97,9 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
     <FolderItemMenu
       name={folder.name}
       canAddChild={isTopLevel}
-      onEdit={() => openFolderDialog({ id: folder.id, name: folder.name, color: folder.color })}
+      onEdit={() =>
+        openFolderDialog({ id: folder.id, name: folder.name, color: folder.color, icon: folder.icon })
+      }
       onAddChild={() => {
         setExpandedFolders((prev) => new Set(prev).add(folder.id));
         openFolderDialog({ parentId: folder.id, parentName: folder.name });
@@ -345,10 +348,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                         className="group min-w-0 flex-1 px-2 py-2"
                       >
                         <Link href={`/notes?folderId=${folder.id}`} onClick={closeMobile}>
-                          <FolderClosed
-                            className="h-4 w-4 shrink-0"
-                            style={{ color: folder.color || 'var(--sidebar-primary)' }}
-                          />
+                          <FolderIcon icon={folder.icon} color={folder.color} className="h-4 w-4 shrink-0" />
                           <span className="flex-1 truncate text-sidebar-foreground/80 font-medium">
                             {folder.name}
                           </span>
@@ -382,10 +382,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                                     className={cn("min-w-0 flex-1 py-2", dropHighlight(child.id))}
                                   >
                                     <Link href={`/notes?folderId=${child.id}`} onClick={closeMobile}>
-                                      <FolderClosed
-                                        className="h-3 w-3"
-                                        style={{ color: child.color || 'var(--sidebar-primary)' }}
-                                      />
+                                      <FolderIcon icon={child.icon} color={child.color} className="h-3 w-3" />
                                       <span className="flex-1 truncate text-sidebar-foreground/70">{child.name}</span>
                                       {child._count && (
                                         <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-sidebar-accent text-sidebar-foreground/50">

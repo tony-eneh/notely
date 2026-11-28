@@ -7,6 +7,7 @@ export interface FlatFolder {
   id: string;
   name: string;
   color: string | null;
+  icon: string | null;
   depth: number;
 }
 
@@ -37,7 +38,7 @@ const FoldersContext = createContext<FoldersContextValue>({
 
 function flatten(folders: Folder[], depth = 0, out: FlatFolder[] = []): FlatFolder[] {
   for (const folder of folders) {
-    out.push({ id: folder.id, name: folder.name, color: folder.color, depth });
+    out.push({ id: folder.id, name: folder.name, color: folder.color, icon: folder.icon, depth });
     if (folder.children?.length) flatten(folder.children, depth + 1, out);
   }
   return out;
