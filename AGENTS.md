@@ -131,13 +131,25 @@ content: {
 - `note-input.ts` - `parseNoteFields`: validates note create/update bodies
 - `folders.ts` - `resolveOwnedFolderId`: checks a folderId belongs to the user
 - `tags.ts` - Tag name cleanup and per-user `connectOrCreate`
-- `storage.ts` - R2 access: upload, signed URLs, and cleanup (`deleteNoteAudio`, `deletePrefix`)
+- `storage.ts` - R2 access: upload, signed URLs, listing and cleanup. Voice notes live under `voice-notes/<userId>/`, images under `images/<userId>/`; both are served by owner-checked routes (`/api/audio/...`, `/api/images/...`) that redirect to signed URLs
+- `trash.ts` - Soft delete helpers: `hardDeleteNotes` (also removes files no other note uses) and the 30-day `purgeExpiredTrash`
+- `versions.ts` - Version history snapshots, at most one per 10 minutes, 50 per note
+- `embeddings.ts` - pgvector semantic ranking; notes are embedded lazily at search time when their text hash changes
+- `markdown.ts` / `zip.ts` - Plate JSON to and from Markdown, and a store-only zip writer, for export and import
+- `push.ts` - Web push to all of a user's devices (used by the reminders cron)
+- `ids.ts` - Client-made note ids (lets a note be created offline)
+- `hashtags.ts`, `templates.ts`, `shortcuts.ts`, `folder-colors.ts` - Small shared definitions
 - `utils.ts` - General utilities (cn for classnames)
 
 ### `/src/hooks` - Custom React Hooks
 
 - `use-notes.ts` - Notes list fetching and optimistic mutations (delete has a 5s undo window)
 - `use-note-autosave.ts` - The editor's save engine: debounced autosave, create-on-first-content, flush on leave
+- `use-online.ts` - Online and outbox state via `useSyncExternalStore`
+
+### Scheduled routes
+
+`/api/cron/reminders` (push for due reminders) and `/api/cron/sweep-files` (delete unreferenced uploads) expect `Authorization: Bearer <CRON_SECRET>`. No scheduler is configured yet; Vercel Hobby only allows daily crons.
 - `use-mobile.ts` - Responsive breakpoint detection
 - `use-toast.ts` - Toast notification system
 
