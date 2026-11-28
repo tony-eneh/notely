@@ -40,6 +40,8 @@ function renderLeaf(leaf: Leaf, key: number) {
 interface RenderOptions {
   /** May load the owner's uploaded images (print view, not shared pages). */
   privateImages: boolean;
+  /** On a shared page: serve uploaded images through the share token. */
+  shareToken?: string;
 }
 
 function renderChildren(children: unknown[] | undefined, opts: RenderOptions): React.ReactNode {
@@ -78,10 +80,14 @@ function renderNode(node: unknown, key: number, opts: RenderOptions): React.Reac
     case "img": {
       // Uploaded images are private to the owner, so a shared page can only
       // show images that live on the open web.
-      const src =
-        opts.privateImages && typeof el.url === "string" && el.url.startsWith("/api/images/")
+      const uploaded = typeof el.url === "string" && el.url.startsWith("/api/images/");
+      const src = uploaded
+        ? opts.privateImages
           ? el.url
-          : safeHref(el.url);
+          : opts.shareToken
+            ? `/api/s/${opts.shareToken}/images/${(el.url as string).slice("/api/images/".length)}`
+            : undefined
+        : safeHref(el.url);
       return src && !src.startsWith("mailto:") ? (
         // eslint-disable-next-line @next/next/no-img-element -- arbitrary external image
         <img key={key} src={src} alt="" loading="lazy" className="my-3 max-h-[480px] max-w-full rounded-lg border" />
@@ -151,13 +157,16 @@ function renderNode(node: unknown, key: number, opts: RenderOptions): React.Reac
 export function NoteRenderer({
   content,
   privateImages = false,
+  shareToken,
 }: {
   content: unknown;
   /** Show the owner's uploaded images (only where the owner is signed in). */
   privateImages?: boolean;
+  /** Shared page: show uploaded images through this share link's token. */
+  shareToken?: string;
 }) {
   const blocks = Array.isArray(content) ? content : [];
-  const opts = { privateImages };
+  const opts = { privateImages, shareToken };
   return (
     <div className="text-[16px] leading-[1.6] text-foreground">
       {blocks.map((block, i) => renderNode(block, i, opts))}

@@ -52,7 +52,7 @@ export default async function SharedNotePage({ params }: SharedNotePageProps) {
         <p className="mt-2 mb-8 text-xs uppercase tracking-widest text-muted-foreground">
           Updated {format(note.updatedAt, "d MMMM yyyy")}
         </p>
-        <NoteRenderer content={note.content} />
+        <NoteRenderer content={note.content} shareToken={(await params).token} />
       </main>
     </div>
   );

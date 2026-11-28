@@ -13,6 +13,8 @@ const isPublicRoute = createRouteMatcher([
   "/share-target",
   // Public read-only pages for notes shared by link.
   "/s/(.*)",
+  // Images of notes shared by link; the route checks the token and note.
+  "/api/s/(.*)",
   // Called by a scheduler, not a browser; checks CRON_SECRET itself.
   "/api/cron(.*)",
 ]);
