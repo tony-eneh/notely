@@ -195,7 +195,7 @@ const notes = await db.note.findMany({
 **Cascade behavior:**
 - Deleting User → deletes all Notes, Folders
 - Deleting Folder → sets `folderId` to null on Notes
-- Tags are shared across users (unique by name)
+- Tags belong to one user (name unique per user, `@@unique([userId, name])`)
 
 ## AI Integration
 

@@ -43,6 +43,7 @@ export interface Tag {
   id: string;
   name: string;
   color: string;
+  userId?: string;
   notes?: Note[];
 }
 

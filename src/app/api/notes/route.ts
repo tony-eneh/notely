@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { extractPlainText } from "@/lib/content";
 import { ensureUser } from "@/lib/user";
 import { resolveOwnedFolderId } from "@/lib/folders";
+import { normalizeTagNames, userTagsConnectOrCreate } from "@/lib/tags";
 
 // GET /api/notes - Get all notes for the current user
 export async function GET(request: Request) {
@@ -85,6 +86,7 @@ export async function POST(request: Request) {
       transcriptionStatus,
     } = body;
 
+    const tagNames = normalizeTagNames(tags);
     const ownedFolderId = await resolveOwnedFolderId(userId, folderId);
     if (ownedFolderId === false) {
       return NextResponse.json({ error: "Collection not found" }, { status: 404 });
@@ -104,13 +106,8 @@ export async function POST(request: Request) {
         audioSize,
         audioDuration,
         transcriptionStatus,
-        tags: tags
-          ? {
-              connectOrCreate: tags.map((tag: string) => ({
-                where: { name: tag },
-                create: { name: tag },
-              })),
-            }
+        tags: tagNames?.length
+          ? { connectOrCreate: userTagsConnectOrCreate(userId, tagNames) }
           : undefined,
       },
       include: {

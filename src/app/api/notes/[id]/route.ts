@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { extractPlainText } from "@/lib/content";
 import { resolveOwnedFolderId } from "@/lib/folders";
+import { normalizeTagNames, userTagsConnectOrCreate } from "@/lib/tags";
 import { audioKeyForUser, deleteNoteAudio } from "@/lib/storage";
 
 // GET /api/notes/[id] - Get a specific note
@@ -79,6 +80,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Note not found" }, { status: 404 });
     }
 
+    const tagNames = normalizeTagNames(tags);
     const ownedFolderId = await resolveOwnedFolderId(userId, folderId);
     if (ownedFolderId === false) {
       return NextResponse.json({ error: "Collection not found" }, { status: 404 });
@@ -101,13 +103,10 @@ export async function PATCH(
         audioSize,
         audioDuration,
         transcriptionStatus,
-        tags: tags
+        tags: tagNames
           ? {
-              set: [], // Remove existing tags
-              connectOrCreate: tags.map((tag: string) => ({
-                where: { name: tag },
-                create: { name: tag },
-              })),
+              set: [], // Replace the note's tags with exactly this list
+              connectOrCreate: userTagsConnectOrCreate(userId, tagNames),
             }
           : undefined,
       },

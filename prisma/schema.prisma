@@ -18,6 +18,7 @@ model User {
   folders   Folder[]
   pushSubscriptions PushSubscription[]
   aiUsage   AiUsage[]
+  tags      Tag[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -71,11 +72,17 @@ model Folder {
   @@index([parentId])
 }
 
+// Tags belong to one user: a name is unique per user, not globally.
 model Tag {
-  id    String @id @default(cuid())
-  name  String @unique
-  color String @default("#6366f1")
-  notes Note[]
+  id     String @id @default(cuid())
+  name   String
+  color  String @default("#6366f1")
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notes  Note[]
+
+  @@unique([userId, name])
+  @@index([userId])
 }
 
 // Per-user, per-day count of AI calls, for the daily quota in lib/ai-quota.ts.
