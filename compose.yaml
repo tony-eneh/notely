@@ -1,0 +1,22 @@
+# Local Postgres for development. Start with `docker compose up -d`.
+# Credentials are local-only; see DATABASE_URL in .env.example.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: notely
+      POSTGRES_PASSWORD: notely
+      POSTGRES_DB: notely
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - notely-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notely -d notely"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  notely-db:

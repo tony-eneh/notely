@@ -18,7 +18,7 @@ cp .env.example .env
 
 **Required services:**
 - **Clerk** (authentication): Get keys from [dashboard.clerk.com](https://dashboard.clerk.com)
-- **Neon** (database): Postgres connected to the Vercel project through the Neon integration. `vercel env pull` gives you `DATABASE_URL` and `DATABASE_URL_UNPOOLED`
+- **Postgres** (database): locally, the Docker container from `compose.yaml` (see step 3). Deployed environments use Neon; their connection strings are never pulled to your machine
 - **OpenAI** (AI features): Get API key from [platform.openai.com](https://platform.openai.com)
 - **Cloudflare R2** (voice notes): private `notely-audio` bucket. Create an R2 API token with Object Read & Write on it and set the `R2_*` variables (see `.env.example`)
 - **VAPID keys** (push notifications): Generate with:
@@ -28,19 +28,23 @@ cp .env.example .env
 
 ### 3. Setup Database
 
+Start the local Postgres (port 5433, data kept in the `notely-db` Docker volume) and apply the migrations:
+
 ```bash
-npx prisma generate
-npx prisma migrate dev
+docker compose up -d --wait
+npx prisma migrate deploy
 ```
 
-Migrations live in `prisma/migrations`. `0_init` is the baseline that matches the schema the production database was created with.
+The database URLs go in `.env` (copied from `.env.example`), not `.env.local`, because the Prisma CLI only reads `.env`. `vercel env pull` writes `.env.local` and does not include any database URL: the Development environment on Vercel has none, so local work can never reach Neon.
 
-Run `migrate dev` against a local or branch database only, never production: it can reset the database.
+To change the schema, edit `prisma/schema.prisma` and run `npx prisma migrate dev --name <change>` against the local database. Commit the generated folder in `prisma/migrations`. `0_init` is the baseline that matches the schema the production database was created with.
+
+To start over with an empty local database: `docker compose down -v && docker compose up -d --wait && npx prisma migrate deploy`.
 
 On Vercel, committed migrations apply automatically. The build command in `vercel.json` runs `prisma migrate deploy` after `next build` succeeds, and Prisma connects through `DATABASE_URL_UNPOOLED` (`directUrl` in the schema). A failed build never migrates, and a failed migration fails the deployment.
 
 - **Production** (`main`) migrates the main Neon branch.
-- **Preview** deployments all share one long-lived Neon branch, `preview`. Its `DATABASE_URL` and `DATABASE_URL_UNPOOLED` are set by hand as Preview-only variables; the Neon integration is connected to Production and Development only. Preview migrations never touch production data.
+- **Preview** deployments all share one long-lived Neon branch, `preview`. Its `DATABASE_URL` and `DATABASE_URL_UNPOOLED` are set by hand as Preview-only variables; the Neon integration is connected to Production only. Preview migrations never touch production data.
 
 To refresh the preview branch with a copy of production's current schema and data:
 

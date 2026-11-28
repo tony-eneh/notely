@@ -229,9 +229,10 @@ export const embeddingModel = openai.embedding("text-embedding-3-small");
 
 Required environment variables:
 ```env
-# Database (Neon)
-DATABASE_URL="postgresql://..."           # pooled, used by the app
-DATABASE_URL_UNPOOLED="postgresql://..."  # direct, used for migrations
+# Database: local Docker Postgres (compose.yaml, port 5433), set in .env
+# On Vercel these come from Neon: pooled for the app, direct for migrations
+DATABASE_URL="postgresql://notely:notely@localhost:5433/notely"
+DATABASE_URL_UNPOOLED="postgresql://notely:notely@localhost:5433/notely"
 
 # Authentication
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="pk_..."
