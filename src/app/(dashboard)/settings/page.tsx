@@ -2,7 +2,7 @@
 
 import { UserProfile } from "@clerk/nextjs";
 import { Bell, BellRing, Keyboard, Loader2, Monitor, Moon, Palette, Settings, Sun } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { usePush } from "@/hooks/use-push";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,15 @@ function Section({
 export default function SettingsPage() {
   const { status, error, subscribe, sendTest } = usePush();
   const [isTesting, setIsTesting] = useState(false);
-  const { theme, setTheme } = useTheme();
+  const { theme: storedTheme, setTheme } = useTheme();
+  // The stored theme only exists in the browser; render no choice on the
+  // server and the first client pass so hydration matches.
+  const isClient = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+  const theme = isClient ? storedTheme : undefined;
 
   const handleTest = async () => {
     try {
@@ -74,8 +82,7 @@ export default function SettingsPage() {
 
       <div className="mb-8 grid gap-4">
         <Section icon={Palette} title="Appearance" description="Light, dark, or follow your device.">
-          {/* suppressHydrationWarning: the stored theme is only known on the client. */}
-          <div className="inline-flex rounded-lg border border-border/60 p-1" suppressHydrationWarning>
+          <div className="inline-flex rounded-lg border border-border/60 p-1">
             {THEMES.map(({ value, label, icon: Icon }) => (
               <button
                 key={value}
