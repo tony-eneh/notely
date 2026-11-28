@@ -191,31 +191,98 @@ export function useNotes(options: NotesQuery = {}) {
     });
   };
 
+  // Favorite, archive and move update the list first and roll back if the
+  // server refuses, so the UI responds at once and a failure is visible
+  // (these used to wait on the request and fail as unhandled rejections).
+  const snapshotRestore = (id: string) => {
+    const index = notes.findIndex((n) => n.id === id);
+    const note = notes[index];
+    return () =>
+      setNotes((prev) => {
+        const without = prev.filter((n) => n.id !== id);
+        if (!note) return prev;
+        without.splice(Math.min(index, without.length), 0, note);
+        return without;
+      });
+  };
+
   const toggleFavorite = async (id: string, isFavorite: boolean) => {
-    await updateNote(id, { isFavorite });
+    const restore = snapshotRestore(id);
+    setNotes((prev) =>
+      prev
+        .map((n) => (n.id === id ? { ...n, isFavorite } : n))
+        // Unstarring inside Favorites removes it from this list.
+        .filter((n) => filter !== "favorites" || n.isFavorite)
+    );
+    try {
+      await updateNote(id, { isFavorite });
+      if (filter === "favorites" && !isFavorite) {
+        setNotes((prev) => prev.filter((n) => n.id !== id));
+      }
+    } catch {
+      restore();
+      toast.error("Couldn't update favorites");
+    }
   };
 
   const archiveNote = async (id: string) => {
     const note = notes.find((n) => n.id === id);
     if (!note) return;
-
-    await updateNote(id, { isArchived: !note.isArchived });
+    const restore = snapshotRestore(id);
+    const archiving = !note.isArchived;
 
     // The archive view lists archived notes and every other view lists
     // unarchived ones, so a toggled note no longer belongs in the current list.
     setNotes((prev) => prev.filter((n) => n.id !== id));
-    router.refresh();
+    try {
+      const response = await fetch(`/api/notes/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isArchived: archiving }),
+      });
+      if (!response.ok) throw new Error();
+      router.refresh();
+      toast(archiving ? "Note archived" : "Note restored", {
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            restore();
+            const undo = await fetch(`/api/notes/${id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ isArchived: !archiving }),
+            }).catch(() => null);
+            if (!undo?.ok) {
+              setNotes((prev) => prev.filter((n) => n.id !== id));
+              toast.error("Couldn't undo");
+            }
+            router.refresh();
+          },
+        },
+      });
+    } catch {
+      restore();
+      toast.error("Couldn't update the archive");
+    }
   };
 
   const moveNote = async (id: string, targetFolderId: string | null) => {
-    await updateNote(id, { folderId: targetFolderId });
-
+    const restore = snapshotRestore(id);
     // Inside a collection view, a note moved elsewhere no longer belongs here.
     if (folderId && targetFolderId !== folderId) {
       setNotes((prev) => prev.filter((n) => n.id !== id));
     }
-    // Sidebar counts are rendered on the server.
-    router.refresh();
+    try {
+      await updateNote(id, { folderId: targetFolderId });
+      if (folderId && targetFolderId !== folderId) {
+        setNotes((prev) => prev.filter((n) => n.id !== id));
+      }
+      // Sidebar counts are rendered on the server.
+      router.refresh();
+    } catch {
+      restore();
+      toast.error("Couldn't move the note");
+    }
   };
 
   return {
