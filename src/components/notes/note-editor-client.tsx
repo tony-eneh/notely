@@ -86,7 +86,7 @@ export function NoteEditorClient({
 }: NoteEditorClientProps) {
   const router = useRouter();
   const { toast } = useToast();
-  const { byId: foldersById, tags: knownTags } = useFolders();
+  const { byId: foldersById, flat: allFolders, tags: knownTags } = useFolders();
   const [folderId, setFolderId] = useState<string | null>(
     note?.folderId ?? initialFolderId ?? null
   );
@@ -369,8 +369,8 @@ export function NoteEditorClient({
   };
 
   // Smaller AI helpers from the AI menu. One runs at a time.
-  const [aiTask, setAiTask] = useState<"title" | "actions" | "tags" | null>(null);
-  const runAiTask = async (task: "title" | "actions" | "tags") => {
+  const [aiTask, setAiTask] = useState<"title" | "actions" | "tags" | "folder" | null>(null);
+  const runAiTask = async (task: "title" | "actions" | "tags" | "folder") => {
     if (!plainText.trim()) {
       toast({ title: "Write something first", variant: "destructive" });
       return;
@@ -398,6 +398,15 @@ export function NoteEditorClient({
           );
           toast({ title: `Added ${items.length} action ${items.length === 1 ? "item" : "items"}` });
         }
+      } else if (task === "folder") {
+        const { folder: suggested } = await aiAssist<{ folder: string | null }>("folder", {
+          text: `${title}\n${plainText}`,
+          folders: allFolders.map((f) => f.name),
+        });
+        const target = suggested ? allFolders.find((f) => f.name === suggested) : undefined;
+        if (!target) toast({ title: "No collection seems to fit" });
+        else if (target.id === folderId) toast({ title: `Already in ${target.name}` });
+        else await handleMove(target.id);
       } else {
         const { tags: suggested } = await aiAssist<{ tags: string[] }>("tags", {
           text: `${title}\n${plainText}`,
@@ -793,6 +802,13 @@ export function NoteEditorClient({
               >
                 <Tags className="mr-2 h-4 w-4" />
                 {aiTask === "tags" ? "Thinking..." : "Suggest tags"}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => runAiTask("folder")}
+                disabled={aiTask !== null || allFolders.length === 0}
+              >
+                <FolderClosed className="mr-2 h-4 w-4" />
+                {aiTask === "folder" ? "Thinking..." : "Suggest a collection"}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

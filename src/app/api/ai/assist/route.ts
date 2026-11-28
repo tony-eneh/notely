@@ -9,6 +9,7 @@ import { consumeAiQuota } from "@/lib/ai-quota";
 //   title    { text }               -> { title }
 //   actions  { text }               -> { items: string[] }
 //   tags     { text, existing[] }   -> { tags: string[] }
+//   folder   { text, folders[] }    -> { folder: string | null }
 
 const MAX_INPUT = 12_000;
 
@@ -101,6 +102,25 @@ export async function POST(request: Request) {
       });
       const tags = [...new Set(lines(result).map((t) => t.replace(/^#/, "").toLowerCase().slice(0, 40)))].slice(0, 4);
       return NextResponse.json({ tags });
+    }
+
+    if (task === "folder") {
+      const folders: string[] = Array.isArray(body.folders)
+        ? body.folders.filter((f: unknown) => typeof f === "string").slice(0, 200)
+        : [];
+      if (!folders.length) {
+        return NextResponse.json({ error: "Create a collection first." }, { status: 400 });
+      }
+      const overQuota = await consumeAiQuota(userId, "text");
+      if (overQuota) return overQuota;
+      const { text: result } = await generateText({
+        model: defaultModel,
+        system: `Pick the one collection this note belongs in, from this list: ${folders.join(" | ")}. Reply with the collection name exactly as written, or NONE if none fits.`,
+        prompt: text,
+      });
+      const answer = result.trim().replace(/^["']|["'.]$/g, "");
+      const match = folders.find((f) => f.toLowerCase() === answer.toLowerCase()) ?? null;
+      return NextResponse.json({ folder: match });
     }
 
     return NextResponse.json({ error: "Unknown task" }, { status: 400 });
