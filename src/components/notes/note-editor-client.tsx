@@ -26,6 +26,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { Note } from "@/types";
 import { resolveAudioUrl } from "@/lib/audio-url";
+import { lastListUrl } from "@/lib/last-list";
 import { VoiceNoteRecorder, AudioPlayer } from "@/components/notes";
 import { useFolders } from "@/components/folders/folders-context";
 import { MoveToMenuItems } from "@/components/folders/move-to-menu";
@@ -84,6 +85,8 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
   // reading navigator/localStorage during render would desync hydration.
   const [isOnline, setIsOnline] = useState(true);
   const [queuedSync, setQueuedSync] = useState(false);
+  // Read after mount: sessionStorage is not available during the server render.
+  const [backHref, setBackHref] = useState("/notes");
   // Plate reports selection moves through onChange too; only a different
   // document counts as an edit, or merely clicking into a note would save it
   // and bump it to the top of the list.
@@ -120,6 +123,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
   useEffect(() => {
     setIsOnline(navigator.onLine);
     setQueuedSync(localStorage.getItem("notely-sync-queued") === "1");
+    setBackHref(lastListUrl());
   }, []);
 
   // Escape closes the voice recorder overlay.
@@ -363,7 +367,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
       <div className="sticky top-0 z-40 h-12 flex items-center justify-between gap-2 px-4 sm:px-6 border-b bg-background/80 backdrop-blur-sm">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-            <Link href="/notes">
+            <Link href={backHref} aria-label="Back to notes">
               <ArrowLeft className="h-4 w-4" />
             </Link>
           </Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Plus,
@@ -17,6 +18,7 @@ import { useNotes } from "@/hooks/use-notes";
 import { NoteList } from "@/components/notes";
 import { Button } from "@/components/ui/button";
 import { useFolders } from "@/components/folders/folders-context";
+import { rememberListUrl } from "@/lib/last-list";
 
 export default function NotesPage() {
   const searchParams = useSearchParams();
@@ -36,6 +38,11 @@ export default function NotesPage() {
     moveNote,
   } = useNotes({ filter, query, useAi, folderId });
   const { byId: foldersById } = useFolders();
+
+  const listUrl = `/notes${searchParams.size ? `?${searchParams}` : ""}`;
+  useEffect(() => {
+    rememberListUrl(listUrl);
+  }, [listUrl]);
 
   const getTitle = () => {
     if (query) return `Search Results`;
