@@ -18,7 +18,7 @@ cp .env.example .env
 
 **Required services:**
 - **Clerk** (authentication): Get keys from [dashboard.clerk.com](https://dashboard.clerk.com)
-- **Supabase** (database): Get connection strings from your Supabase project
+- **Neon** (database): Postgres connected to the Vercel project through the Neon integration. `vercel env pull` gives you `DATABASE_URL` and `DATABASE_URL_UNPOOLED`
 - **OpenAI** (AI features): Get API key from [platform.openai.com](https://platform.openai.com)
 - **Cloudflare R2** (voice notes): private `notely-audio` bucket. Create an R2 API token with Object Read & Write on it and set the `R2_*` variables (see `.env.example`)
 - **VAPID keys** (push notifications): Generate with:
@@ -32,6 +32,15 @@ cp .env.example .env
 npx prisma generate
 npx prisma migrate dev
 ```
+
+Migrations live in `prisma/migrations`. `0_init` is the baseline that matches the schema the production database was created with.
+
+Run `migrate dev` against a local or branch database only, never production: it can reset the database.
+
+On Vercel, committed migrations apply automatically. The build command in `vercel.json` runs `prisma migrate deploy` after `next build` succeeds, and Prisma connects through `DATABASE_URL_UNPOOLED` (`directUrl` in the schema). A failed build never migrates, and a failed migration fails the deployment.
+
+- **Production** (`main`) migrates the main Neon branch.
+- **Preview** deployments get their own Neon branch, `preview/<git-branch>`, created from main by the Neon integration. Preview migrations never touch production data.
 
 ### 4. Run Development Server
 
