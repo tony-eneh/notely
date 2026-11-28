@@ -285,6 +285,22 @@ export function useNotes(options: NotesQuery = {}) {
     }
   };
 
+  const duplicateNote = async (id: string) => {
+    try {
+      const response = await fetch(`/api/notes/${id}/duplicate`, { method: "POST" });
+      if (!response.ok) throw new Error();
+      const copy: Note = await response.json();
+      // Newest first, which is where the list's updatedAt order puts it.
+      setNotes((prev) => [copy, ...prev]);
+      router.refresh();
+      toast(`Created “${copy.title}”`, {
+        action: { label: "Open", onClick: () => router.push(`/notes/${copy.id}`) },
+      });
+    } catch {
+      toast.error("Couldn't duplicate the note");
+    }
+  };
+
   return {
     notes,
     isLoading,
@@ -297,5 +313,6 @@ export function useNotes(options: NotesQuery = {}) {
     toggleFavorite,
     archiveNote,
     moveNote,
+    duplicateNote,
   };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, ArchiveRestore, Loader2, MoreHorizontal, Star, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Loader2, MoreHorizontal, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,10 @@ interface NoteActionsMenuProps {
   onArchiveChange: (isArchived: boolean) => void;
   /** Called after the note is gone; the editor navigates away. */
   onDeleted: () => void;
+  /** Runs before copying, so the copy includes unsaved edits. */
+  beforeDuplicate?: () => Promise<unknown>;
+  /** Called with the copy's id; the editor opens it. */
+  onDuplicated?: (id: string) => void;
   /** Lets keyboard shortcuts open the delete confirmation. */
   confirmDeleteOpen?: boolean;
   onConfirmDeleteOpenChange?: (open: boolean) => void;
@@ -55,6 +59,8 @@ export function NoteActionsMenu({
   onFavoriteChange,
   onArchiveChange,
   onDeleted,
+  onDuplicated,
+  beforeDuplicate,
   confirmDeleteOpen,
   onConfirmDeleteOpenChange,
 }: NoteActionsMenuProps) {
@@ -96,6 +102,20 @@ export function NoteActionsMenu({
     } catch {
       onArchiveChange(!next);
       toast.error("Couldn't update the archive");
+    }
+  };
+
+  const duplicate = async () => {
+    if (!noteId) return;
+    try {
+      await beforeDuplicate?.();
+      const response = await fetch(`/api/notes/${noteId}/duplicate`, { method: "POST" });
+      if (!response.ok) throw new Error();
+      const copy = await response.json();
+      toast(`Created “${copy.title}”`);
+      onDuplicated?.(copy.id);
+    } catch {
+      toast.error("Couldn't duplicate the note");
     }
   };
 
@@ -141,6 +161,10 @@ export function NoteActionsMenu({
               <Archive className="h-4 w-4" />
             )}
             {isArchived ? "Unarchive" : "Archive"}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={duplicate} className="gap-2">
+            <Copy className="h-4 w-4" />
+            Duplicate
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem

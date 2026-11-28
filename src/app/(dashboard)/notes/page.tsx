@@ -38,6 +38,7 @@ export default function NotesPage() {
     archiveNote,
     deleteNote,
     moveNote,
+    duplicateNote,
   } = useNotes({ filter, query, useAi, folderId, tag });
   const { byId: foldersById } = useFolders();
 
@@ -163,6 +164,7 @@ export default function NotesPage() {
         onArchive={archiveNote}
         onDelete={deleteNote}
         onMove={moveNote}
+        onDuplicate={duplicateNote}
       />
     </div>
   );

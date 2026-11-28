@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
-import { Star, MoreHorizontal, Trash2, Archive, FolderOpen } from "lucide-react";
+import { Star, MoreHorizontal, Trash2, Archive, FolderOpen, Copy } from "lucide-react";
 import { MoveToSubmenu } from "@/components/folders/move-to-menu";
 import { Highlight, previewAround } from "./highlight";
 import { NOTE_DRAG_TYPE } from "@/components/folders/folders-context";
@@ -26,13 +26,23 @@ interface NoteCardProps {
   onArchive?: (id: string) => void;
   onDelete?: (id: string) => void;
   onMove?: (id: string, folderId: string | null) => void;
+  onDuplicate?: (id: string) => void;
   /** Highlighted by keyboard navigation in the list. */
   selected?: boolean;
   /** Text search term to mark in the title and preview. */
   highlight?: string;
 }
 
-export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove, selected, highlight }: NoteCardProps) {
+export function NoteCard({
+  note,
+  onFavorite,
+  onArchive,
+  onDelete,
+  onMove,
+  onDuplicate,
+  selected,
+  highlight,
+}: NoteCardProps) {
   const preview = note.plainText ? previewAround(note.plainText, highlight) : "Start writing...";
 
   return (
@@ -104,6 +114,12 @@ export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove, select
                       <Archive className="h-4 w-4" />
                       {note.isArchived ? "Unarchive" : "Archive"}
                     </DropdownMenuItem>
+                    {onDuplicate && (
+                      <DropdownMenuItem onClick={() => onDuplicate(note.id)} className="gap-2">
+                        <Copy className="h-4 w-4" />
+                        Duplicate
+                      </DropdownMenuItem>
+                    )}
                     {onMove && (
                       <MoveToSubmenu
                         currentFolderId={note.folderId}

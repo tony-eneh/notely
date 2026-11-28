@@ -26,6 +26,7 @@ interface NoteListProps {
   onArchive?: (id: string) => void;
   onDelete?: (id: string) => void;
   onMove?: (id: string, folderId: string | null) => void;
+  onDuplicate?: (id: string) => void;
 }
 
 const EMPTY_STATES: Record<
@@ -75,6 +76,7 @@ export function NoteList({
   onArchive,
   onDelete,
   onMove,
+  onDuplicate,
 }: NoteListProps) {
   const router = useRouter();
   // Keyboard selection (J/K); -1 until the user starts navigating.
@@ -271,6 +273,7 @@ export function NoteList({
                 onArchive={onArchive}
                 onDelete={onDelete}
                 onMove={onMove}
+                onDuplicate={onDuplicate}
               />
             </motion.div>
           ))}

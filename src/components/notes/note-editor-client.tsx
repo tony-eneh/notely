@@ -626,6 +626,11 @@ export function NoteEditorClient({
               setIsArchived(archived);
               countsChanged.current = true;
             }}
+            beforeDuplicate={saveNow}
+            onDuplicated={(id) => {
+              countsChanged.current = true;
+              router.push(`/notes/${id}`);
+            }}
             onDeleted={() => {
               discard();
               countsChanged.current = true;
