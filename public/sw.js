@@ -297,8 +297,14 @@ async function handleNoteWrite(request) {
   }
 }
 
+// Downloads (the notes export) stream straight from the network: no caching,
+// and no 3 second timeout racing a large response.
+const BYPASS_PATHS = /^\/api\/notes\/export(\/|$)/;
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
+  if (BYPASS_PATHS.test(new URL(request.url).pathname)) return;
+
   if (request.method === "GET" && request.mode === "navigate") {
     event.respondWith(handleNavigation(request));
     return;

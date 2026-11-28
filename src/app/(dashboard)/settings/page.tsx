@@ -1,7 +1,7 @@
 "use client";
 
 import { UserProfile } from "@clerk/nextjs";
-import { Bell, BellRing, Keyboard, Loader2, Monitor, Moon, Palette, Settings, Sun } from "lucide-react";
+import { Bell, BellRing, FileDown, Keyboard, Loader2, Monitor, Moon, Palette, Settings, Sun } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { usePush } from "@/hooks/use-push";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { OPEN_SHORTCUTS_EVENT } from "@/lib/shortcuts";
 import { useClerkTheme } from "@/components/theme/clerk-theme";
+import { ImportExport } from "@/components/notes/import-export";
 
 const THEMES = [
   { value: "light", label: "Light", icon: Sun },
@@ -113,6 +114,14 @@ export default function SettingsPage() {
           <Button variant="outline" onClick={() => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT))}>
             Show shortcuts
           </Button>
+        </Section>
+
+        <Section
+          icon={FileDown}
+          title="Export and import"
+          description="Download every note as Markdown (a .zip, collections as folders), or bring .md files in as notes."
+        >
+          <ImportExport />
         </Section>
 
         <Section

@@ -30,6 +30,8 @@ import { Note } from "@/types";
 import { resolveAudioUrl } from "@/lib/audio-url";
 import { lastListUrl } from "@/lib/last-list";
 import { extractPlainText, summarySourceHash } from "@/lib/content";
+import { exportFileName, plateToMarkdown } from "@/lib/markdown";
+import { downloadText } from "@/lib/download";
 import { VoiceNoteRecorder, AudioPlayer } from "@/components/notes";
 import { useFolders } from "@/components/folders/folders-context";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -695,6 +697,7 @@ export function NoteEditorClient({
               router.push(backHref);
             }}
             isTrashed={isTrashed}
+            onExport={() => downloadText(exportFileName(title), plateToMarkdown(content, title))}
             confirmDeleteOpen={confirmDeleteOpen}
             onConfirmDeleteOpenChange={setConfirmDeleteOpen}
           />
