@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { isOverlayOpen, isTypingTarget } from "@/lib/shortcuts";
+import { clearQueuedSync, useOnline, useQueuedSync } from "@/hooks/use-online";
 import { AnimatePresence, motion } from "motion/react";
 import { Feather, Plus } from "lucide-react";
 import Link from "next/link";
@@ -208,41 +209,13 @@ export function NoteList({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [notes, selectedIndex, selectedNote, checkedIds, router, onFavorite, onArchive, onDelete, onPin]);
 
-  // Server-rendered defaults; corrected on mount so hydration matches.
-  const [isOnline, setIsOnline] = useState(true);
-  const [queuedSync, setQueuedSync] = useState(false);
+  const isOnline = useOnline();
+  const queuedSync = useQueuedSync();
 
+  // Back online: the service worker replays the outbox, so drop the badge.
   useEffect(() => {
-    setIsOnline(navigator.onLine);
-    setQueuedSync(localStorage.getItem("notely-sync-queued") === "1");
-  }, []);
-
-  useEffect(() => {
-    const handleOnline = () => {
-      setIsOnline(true);
-      // Clear queued flag once online; service worker handles replay.
-      setQueuedSync(false);
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("notely-sync-queued");
-      }
-    };
-    const handleOffline = () => setIsOnline(false);
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === "notely-sync-queued") {
-        setQueuedSync(event.newValue === "1");
-      }
-    };
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    window.addEventListener("storage", handleStorage);
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-      window.removeEventListener("storage", handleStorage);
-    };
-  }, []);
+    if (isOnline && queuedSync) clearQueuedSync();
+  }, [isOnline, queuedSync]);
 
   if (isLoading) {
     return (
