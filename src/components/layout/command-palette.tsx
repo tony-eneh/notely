@@ -18,6 +18,7 @@ import {
   Sun,
   Trash2,
   X,
+  MessageCircleQuestion,
 } from "lucide-react";
 
 import {
@@ -174,6 +175,14 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             <CommandItem value={`ai search ${trimmed}`} forceMount onSelect={() => search(true)}>
               <Sparkles />
               AI search for &ldquo;{trimmed}&rdquo;
+            </CommandItem>
+            <CommandItem
+              value={`ask ${trimmed}`}
+              forceMount
+              onSelect={() => go(`/ask?q=${encodeURIComponent(trimmed)}`)}
+            >
+              <MessageCircleQuestion />
+              Ask your notes: &ldquo;{trimmed}&rdquo;
             </CommandItem>
           </CommandGroup>
         )}

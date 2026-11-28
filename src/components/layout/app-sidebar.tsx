@@ -15,6 +15,7 @@ import {
   Feather,
   Hash,
   Trash2,
+  MessageCircleQuestion,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -257,6 +258,26 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                     </SidebarMenuItem>
                   );
                 })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+
+          <SidebarGroup className="pt-0">
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild isActive={pathname === "/ask"} className="px-3 py-2.5">
+                    <Link href="/ask" onClick={closeMobile}>
+                      <MessageCircleQuestion
+                        className={cn(
+                          "h-4 w-4",
+                          pathname === "/ask" ? "text-sidebar-primary" : "text-sidebar-foreground/60"
+                        )}
+                      />
+                      <span className="font-medium text-sidebar-foreground/80">Ask your notes</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

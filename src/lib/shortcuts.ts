@@ -39,6 +39,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["G", "F"], label: "Go to Favorites" },
       { keys: ["G", "R"], label: "Go to Archive" },
       { keys: ["G", "T"], label: "Go to Trash" },
+      { keys: ["G", "Q"], label: "Ask your notes" },
       { keys: ["G", "S"], label: "Go to Settings" },
       { keys: ["?"], label: "Show keyboard shortcuts" },
     ],

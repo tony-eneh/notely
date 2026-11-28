@@ -24,6 +24,7 @@ const GO_TO: Record<string, string> = {
   f: "/notes?filter=favorites",
   r: "/notes?filter=archive",
   t: "/notes?filter=trash",
+  q: "/ask",
   s: "/settings",
 };
 
