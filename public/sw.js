@@ -297,9 +297,11 @@ async function handleNoteWrite(request) {
   }
 }
 
-// Downloads (the notes export) stream straight from the network: no caching,
-// and no 3 second timeout racing a large response.
-const BYPASS_PATHS = /^\/api\/notes\/export(\/|$)/;
+// Straight to the network, untouched: downloads (the notes export, no
+// caching and no 3 second timeout racing a large response), and note
+// images and audio, which redirect to short-lived signed R2 URLs (their
+// .png/.jpg names would otherwise match the static-asset cache).
+const BYPASS_PATHS = /^\/api\/(notes\/export|images|audio)(\/|$)/;
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
