@@ -67,16 +67,16 @@ export function KeyboardShortcuts() {
 
       if (pendingG.current && Date.now() - pendingG.current < SEQUENCE_MS) {
         pendingG.current = null;
+        // Claimed even when unknown, so "G then S" never also stars a note.
+        e.preventDefault();
         const href = GO_TO[e.key.toLowerCase()];
-        if (href) {
-          e.preventDefault();
-          router.push(href);
-        }
+        if (href) router.push(href);
         return;
       }
 
       switch (e.key) {
         case "g":
+          e.preventDefault();
           pendingG.current = Date.now();
           break;
         case "?":
@@ -96,10 +96,12 @@ export function KeyboardShortcuts() {
 
     const openHelp = () => setHelpOpen(true);
 
-    window.addEventListener("keydown", onKeyDown);
+    // Capture phase, so these run before the list's own keys and their
+    // preventDefault() tells the list to stand down.
+    window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener(OPEN_SHORTCUTS_EVENT, openHelp);
     return () => {
-      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener(OPEN_SHORTCUTS_EVENT, openHelp);
     };
   }, [router, folderId]);
