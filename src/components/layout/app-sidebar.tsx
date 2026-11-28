@@ -35,7 +35,9 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { CreateFolderDialog } from "./create-folder-dialog";
+import { CreateFolderDialog, type FolderDialogTarget } from "./create-folder-dialog";
+import { DeleteFolderDialog } from "./delete-folder-dialog";
+import { FolderItemMenu } from "./folder-item-menu";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Folder } from "@/types";
 import { useToast } from "@/hooks/use-toast";
@@ -67,6 +69,38 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
    const { isMobile, setOpenMobile } = useSidebar();
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
   const [createFolderOpen, setCreateFolderOpen] = useState(false);
+  const [folderDialogTarget, setFolderDialogTarget] = useState<FolderDialogTarget | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    name: string;
+    noteCount: number;
+    hasChildren: boolean;
+  } | null>(null);
+
+  const openFolderDialog = (target: FolderDialogTarget | null) => {
+    setFolderDialogTarget(target);
+    setCreateFolderOpen(true);
+  };
+
+  const folderMenu = (folder: Folder, isTopLevel: boolean) => (
+    <FolderItemMenu
+      name={folder.name}
+      canAddChild={isTopLevel}
+      onEdit={() => openFolderDialog({ id: folder.id, name: folder.name, color: folder.color })}
+      onAddChild={() => {
+        setExpandedFolders((prev) => new Set(prev).add(folder.id));
+        openFolderDialog({ parentId: folder.id, parentName: folder.name });
+      }}
+      onDelete={() =>
+        setDeleteTarget({
+          id: folder.id,
+          name: folder.name,
+          noteCount: folder._count?.notes ?? 0,
+          hasChildren: Boolean(folder.children?.length),
+        })
+      }
+    />
+  );
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const { toast } = useToast();
 
@@ -229,7 +263,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                 variant="ghost"
                 size="icon"
                 className="h-5 w-5 text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent"
-                onClick={() => setCreateFolderOpen(true)}
+                onClick={() => openFolderDialog(null)}
                 aria-label="New collection"
               >
                 <Plus className="h-3 w-3" />
@@ -251,7 +285,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                     <SidebarMenuItem key={folder.id}>
                       <div
                         className={cn(
-                          "flex items-center gap-0.5 rounded-md transition-colors",
+                          "group/folder flex items-center gap-0.5 rounded-md transition-colors",
                           dropHighlight(folder.id)
                         )}
                         {...dropProps(folder.id, folder.name)}
@@ -294,6 +328,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                           )}
                         </Link>
                       </SidebarMenuButton>
+                      {folderMenu(folder, true)}
                       </div>
                       <AnimatePresence>
                         {expandedFolders.has(folder.id) && folder.children && (
@@ -307,12 +342,13 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                               {folder.children.map((child) => (
                                 <SidebarMenuSubItem
                                   key={child.id}
+                                  className="group/folder flex items-center"
                                   {...dropProps(child.id, child.name)}
                                 >
                                   <SidebarMenuSubButton
                                     asChild
                                     isActive={activeFolderId === child.id}
-                                    className={cn("py-2", dropHighlight(child.id))}
+                                    className={cn("min-w-0 flex-1 py-2", dropHighlight(child.id))}
                                   >
                                     <Link href={`/notes?folderId=${child.id}`} onClick={closeMobile}>
                                       <FolderClosed
@@ -327,6 +363,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                                       )}
                                     </Link>
                                   </SidebarMenuSubButton>
+                                  {folderMenu(child, false)}
                                 </SidebarMenuSubItem>
                               ))}
                             </SidebarMenuSub>
@@ -382,6 +419,11 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
       <CreateFolderDialog
         open={createFolderOpen}
         onOpenChange={setCreateFolderOpen}
+        target={folderDialogTarget}
+      />
+      <DeleteFolderDialog
+        folder={deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
       />
     </Sidebar>
   );
