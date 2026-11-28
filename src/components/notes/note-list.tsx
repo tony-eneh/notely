@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { isOverlayOpen, isTypingTarget } from "@/lib/shortcuts";
 import { AnimatePresence, motion } from "motion/react";
 import { Feather, Plus } from "lucide-react";
 import Link from "next/link";
@@ -66,6 +68,67 @@ export function NoteList({
   onDelete,
   onMove,
 }: NoteListProps) {
+  const router = useRouter();
+  // Keyboard selection (J/K); -1 until the user starts navigating.
+  const [selected, setSelected] = useState(-1);
+  const selectedIndex = Math.min(selected, notes.length - 1);
+  const selectedNote = selectedIndex >= 0 ? notes[selectedIndex] : undefined;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isTypingTarget(e.target) || isOverlayOpen() || notes.length === 0) return;
+
+      const move = (delta: number) => {
+        e.preventDefault();
+        const next = Math.max(0, Math.min(notes.length - 1, selectedIndex + delta));
+        setSelected(next);
+        document
+          .querySelector(`[data-note-id="${notes[next].id}"]`)
+          ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      };
+
+      switch (e.key) {
+        // Arrow keys are left alone so they keep scrolling the page.
+        case "j":
+          move(1);
+          break;
+        case "k":
+          move(-1);
+          break;
+        case "Enter":
+        case "o":
+          if (selectedNote) {
+            e.preventDefault();
+            router.push(`/notes/${selectedNote.id}`);
+          }
+          break;
+        case "s":
+          if (selectedNote && onFavorite) {
+            e.preventDefault();
+            onFavorite(selectedNote.id, !selectedNote.isFavorite);
+          }
+          break;
+        case "e":
+          if (selectedNote && onArchive) {
+            e.preventDefault();
+            onArchive(selectedNote.id);
+          }
+          break;
+        case "Delete":
+        case "#":
+          if (selectedNote && onDelete) {
+            e.preventDefault();
+            onDelete(selectedNote.id);
+          }
+          break;
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [notes, selectedIndex, selectedNote, router, onFavorite, onArchive, onDelete]);
+
   // Server-rendered defaults; corrected on mount so hydration matches.
   const [isOnline, setIsOnline] = useState(true);
   const [queuedSync, setQueuedSync] = useState(false);
@@ -192,6 +255,7 @@ export function NoteList({
             >
               <NoteCard
                 note={note}
+                selected={note.id === selectedNote?.id}
                 onFavorite={onFavorite}
                 onArchive={onArchive}
                 onDelete={onDelete}

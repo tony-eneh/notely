@@ -4,6 +4,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar, Header } from "@/components/layout";
 import { db } from "@/lib/db";
 import { FoldersProvider } from "@/components/folders/folders-context";
+import { KeyboardShortcuts } from "@/components/shortcuts/keyboard-shortcuts";
 
 export default async function DashboardLayout({
   children,
@@ -56,6 +57,7 @@ export default async function DashboardLayout({
           </main>
         </SidebarInset>
       </SidebarProvider>
+      <KeyboardShortcuts />
     </FoldersProvider>
   );
 }

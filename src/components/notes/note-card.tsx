@@ -26,9 +26,11 @@ interface NoteCardProps {
   onArchive?: (id: string) => void;
   onDelete?: (id: string) => void;
   onMove?: (id: string, folderId: string | null) => void;
+  /** Highlighted by keyboard navigation in the list. */
+  selected?: boolean;
 }
 
-export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove }: NoteCardProps) {
+export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove, selected }: NoteCardProps) {
   const preview = note.plainText?.slice(0, 120) || "Start writing...";
 
   return (
@@ -42,13 +44,19 @@ export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove }: Note
           link inside is what starts the drag; this wrapper tags it. (motion's
           own onDragStart is its gesture API, hence the plain div.) */}
       <div
+        data-note-id={note.id}
         onDragStart={(e) => {
           e.dataTransfer.setData(NOTE_DRAG_TYPE, note.id);
           e.dataTransfer.effectAllowed = "move";
         }}
       >
       <Link href={`/notes/${note.id}`}>
-        <Card className="card-paper group relative overflow-hidden transition-all duration-300 hover:shadow-lg border-border/50 hover:border-primary/20">
+        <Card
+          className={cn(
+            "card-paper group relative overflow-hidden transition-all duration-300 hover:shadow-lg border-border/50 hover:border-primary/20",
+            selected && "ring-2 ring-primary/60 border-primary/30"
+          )}
+        >
           {/* Accent Line on Hover */}
           <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-primary/0 via-primary to-primary/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
           

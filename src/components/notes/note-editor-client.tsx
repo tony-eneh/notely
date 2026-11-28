@@ -131,6 +131,28 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
     setBackHref(lastListUrl());
   }, []);
 
+  // Editor shortcuts. Handlers are read through a ref so the listener is
+  // registered once and still calls the latest closures.
+  const shortcutHandlers = useRef({
+    complete: () => {},
+    voice: () => {},
+  });
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.repeat) return;
+      const key = e.key.toLowerCase();
+      if (key === "j" && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        shortcutHandlers.current.complete();
+      } else if (key === "v" && e.altKey) {
+        e.preventDefault();
+        shortcutHandlers.current.voice();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   // Escape closes the voice recorder overlay.
   useEffect(() => {
     if (!showVoiceRecorder) return;
@@ -339,6 +361,13 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
     }
   };
 
+  useEffect(() => {
+    shortcutHandlers.current = {
+      complete: handleAiComplete,
+      voice: () => setShowVoiceRecorder(true),
+    };
+  });
+
   const handleTranscriptionComplete = (data: {
     transcription: string;
     audioUrl: string;
@@ -515,6 +544,15 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
           <Input
             value={title}
             onChange={handleTitleChange}
+            onKeyDown={(e) => {
+              // Escape from the title leaves the note (it is saved on unmount).
+              if (e.key === "Escape") router.push(backHref);
+              // Enter moves on to the body rather than doing nothing.
+              if (e.key === "Enter") {
+                e.preventDefault();
+                document.querySelector<HTMLElement>(".notion-editor")?.focus();
+              }
+            }}
             placeholder="Untitled"
             className="text-3xl md:text-[2.5em] font-bold border-none shadow-none px-0 mb-2 focus-visible:ring-0 placeholder:text-muted-foreground/30 bg-transparent h-auto py-1 leading-tight"
           />

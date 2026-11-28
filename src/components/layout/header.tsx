@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { OPEN_SEARCH_EVENT } from "@/lib/shortcuts";
 
 interface HeaderProps {
   title?: string;
@@ -32,8 +33,14 @@ export function Header({ title }: HeaderProps) {
         setSearchOpen((open) => !open);
       }
     };
+    // "/" from the global shortcuts.
+    const open = () => setSearchOpen(true);
     document.addEventListener("keydown", down);
-    return () => document.removeEventListener("keydown", down);
+    window.addEventListener(OPEN_SEARCH_EVENT, open);
+    return () => {
+      document.removeEventListener("keydown", down);
+      window.removeEventListener(OPEN_SEARCH_EVENT, open);
+    };
   }, []);
 
   const handleSearch = async (e: React.FormEvent) => {
