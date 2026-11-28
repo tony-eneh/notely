@@ -33,6 +33,7 @@ import { useFolders } from "@/components/folders/folders-context";
 import { MoveToMenuItems } from "@/components/folders/move-to-menu";
 import { SaveStatus, useNoteAutosave } from "@/hooks/use-note-autosave";
 import { NoteActionsMenu } from "./note-actions-menu";
+import type { PlateEditorHandle } from "@/components/editor/plate-editor";
 
 // Plate's NodeIdPlugin stamps random ids onto nodes, so a server render never
 // matches the client one and React throws away the whole tree on hydration.
@@ -78,6 +79,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
   // Plate seeds its value once on mount, so content inserted programmatically
   // (AI continuation, voice transcription) needs a remount to become visible.
   const [editorVersion, setEditorVersion] = useState(0);
+  const editorHandle = useRef<PlateEditorHandle | null>(null);
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
   // Legacy Blob URLs are rewritten here, so the next save stores the R2 route
   const [audioUrl, setAudioUrl] = useState(resolveAudioUrl(note?.audioUrl || ""));
@@ -306,8 +308,10 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
     }
   };
 
-  // Appends blocks to the document and forces the editor to pick them up.
-  const appendBlocks = (text: string) => {
+  // Inserts paragraphs through the editor (undoable, cursor kept). The
+  // editor's onChange then records them like typed text. Falls back to a
+  // remount only if the editor has not loaded yet.
+  const appendBlocks = (text: string, where: "cursor" | "end" = "end") => {
     const blocks = text
       .split(/\n{2,}/)
       .map((paragraph) => paragraph.trim())
@@ -315,6 +319,11 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
       .map((paragraph) => ({ type: "p", children: [{ text: paragraph }] }));
 
     if (!blocks.length) return;
+
+    if (editorHandle.current) {
+      editorHandle.current.insertBlocks(blocks, where);
+      return;
+    }
 
     setContent((prev) => {
       const next = [...prev, ...blocks];
@@ -346,7 +355,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
         throw new Error("The AI returned an empty continuation.");
       }
 
-      appendBlocks(data.completion);
+      appendBlocks(data.completion, "cursor");
 
       toast({
         title: "Continued writing",
@@ -613,12 +622,10 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
           {/* Editor */}
           <PlateEditor
             key={editorVersion}
+            handleRef={editorHandle}
             initialValue={content}
             onChange={handleContentChange}
             onSave={handleSave}
-            onAiSummarize={handleAiSummarize}
-            onAiComplete={handleAiComplete}
-            isSummarizing={isSummarizing}
           />
         </div>
       </div>

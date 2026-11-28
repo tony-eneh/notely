@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect } from "react";
+import type { Value } from "@udecode/plate";
 import { Plate, PlateContent, usePlateEditor } from "@udecode/plate/react";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
@@ -9,16 +10,25 @@ import { editorPlugins } from "./plugins";
 import { FloatingToolbar } from "./floating-toolbar";
 import { SlashCommandMenu } from "./slash-command-menu";
 
+/** Imperative access for content inserted from outside (AI, voice). */
+export interface PlateEditorHandle {
+  /**
+   * Inserts blocks after the block holding the cursor (or at the end when
+   * the editor has never been focused). Goes through the editor, so it is
+   * undoable and the cursor stays put.
+   */
+  insertBlocks: (blocks: unknown[], where?: "cursor" | "end") => void;
+}
+
 export interface PlateEditorProps {
+  /** Filled with a PlateEditorHandle once the editor exists. */
+  handleRef?: React.MutableRefObject<PlateEditorHandle | null>;
   initialValue?: unknown[];
   onChange?: (value: unknown[]) => void;
   onSave?: () => void;
   placeholder?: string;
   className?: string;
   readOnly?: boolean;
-  onAiSummarize?: () => void;
-  onAiComplete?: () => void;
-  isSummarizing?: boolean;
 }
 
 const defaultInitialValue = [
@@ -29,20 +39,40 @@ const defaultInitialValue = [
 ];
 
 export function PlateEditor({
+  handleRef,
   initialValue,
   onChange,
   onSave,
   placeholder = "Type '/' for commands, or just start writing...",
   className,
   readOnly = false,
-  onAiSummarize,
-  onAiComplete,
-  isSummarizing,
 }: PlateEditorProps) {
   const editor = usePlateEditor({
-    plugins: editorPlugins as any,
-    value: (initialValue as any) || defaultInitialValue,
+    plugins: editorPlugins,
+    // Stored notes are Plate JSON; the app keeps them as unknown[].
+    value: (initialValue as Value | undefined) || defaultInitialValue,
   });
+
+  useEffect(() => {
+    if (!handleRef) return;
+    handleRef.current = {
+      insertBlocks: (blocks, where = "cursor") => {
+        if (!blocks.length) return;
+        const top = editor.selection?.anchor.path[0];
+        const at =
+          where === "cursor" && typeof top === "number"
+            ? top + 1
+            : editor.children.length;
+        editor.tf.insertNodes(
+          blocks as Parameters<typeof editor.tf.insertNodes>[0],
+          { at: [at] }
+        );
+      },
+    };
+    return () => {
+      handleRef.current = null;
+    };
+  }, [editor, handleRef]);
 
   // Handle keyboard shortcuts
   useEffect(() => {
