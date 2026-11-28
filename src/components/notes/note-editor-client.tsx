@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -120,6 +120,9 @@ export function NoteEditorClient({
   const [isFavorite, setIsFavorite] = useState(note?.isFavorite ?? false);
   const [isArchived, setIsArchived] = useState(note?.isArchived ?? false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  const plainText = useMemo(() => extractPlainText(content), [content]);
+  const wordCount = useMemo(() => plainText.split(/\s+/).filter(Boolean).length, [plainText]);
 
   const { noteId, status, isDirty, markDirty, saveNow, discard } = useNoteAutosave({
     initialNoteId: note?.id,
@@ -634,7 +637,7 @@ export function NoteEditorClient({
                 {/* Summaries saved before hashes existed have no hash and
                     are not flagged, since there is nothing to compare. */}
                 {summaryHash &&
-                  summaryHash !== summarySourceHash(extractPlainText(content)) && (
+                  summaryHash !== summarySourceHash(plainText) && (
                     <button
                       type="button"
                       onClick={handleAiSummarize}
@@ -668,6 +671,14 @@ export function NoteEditorClient({
             onChange={handleContentChange}
             onSave={handleSave}
           />
+
+          {wordCount > 0 && (
+            <p className="mt-8 text-xs text-muted-foreground/70" aria-live="off">
+              {wordCount.toLocaleString()} {wordCount === 1 ? "word" : "words"}
+              {" · "}
+              {Math.max(1, Math.round(wordCount / 200))} min read
+            </p>
+          )}
         </div>
       </div>
     </div>
