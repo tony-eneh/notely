@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { extractPlainText } from "@/lib/content";
+import { resolveOwnedFolderId } from "@/lib/folders";
 
 // GET /api/notes/[id] - Get a specific note
 export async function GET(
@@ -77,6 +78,11 @@ export async function PATCH(
       return NextResponse.json({ error: "Note not found" }, { status: 404 });
     }
 
+    const ownedFolderId = await resolveOwnedFolderId(userId, folderId);
+    if (ownedFolderId === false) {
+      return NextResponse.json({ error: "Collection not found" }, { status: 404 });
+    }
+
     // Extract plain text from content for search
     const plainText = content ? extractPlainText(content) : existingNote.plainText;
 
@@ -86,7 +92,7 @@ export async function PATCH(
         title,
         content,
         plainText,
-        folderId,
+        folderId: ownedFolderId,
         isFavorite,
         isArchived,
         summary,

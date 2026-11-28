@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { extractPlainText } from "@/lib/content";
 import { ensureUser } from "@/lib/user";
+import { resolveOwnedFolderId } from "@/lib/folders";
 
 // GET /api/notes - Get all notes for the current user
 export async function GET(request: Request) {
@@ -84,6 +85,11 @@ export async function POST(request: Request) {
       transcriptionStatus,
     } = body;
 
+    const ownedFolderId = await resolveOwnedFolderId(userId, folderId);
+    if (ownedFolderId === false) {
+      return NextResponse.json({ error: "Collection not found" }, { status: 404 });
+    }
+
     // Extract plain text from content for search
     const plainText = extractPlainText(content);
 
@@ -93,7 +99,7 @@ export async function POST(request: Request) {
         content,
         plainText,
         userId,
-        folderId,
+        folderId: ownedFolderId ?? null,
         audioUrl,
         audioSize,
         audioDuration,
