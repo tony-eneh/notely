@@ -61,6 +61,8 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["Ctrl", "J"], label: "AI: continue writing" },
       { keys: ["Ctrl", "Alt", "V"], label: "Record a voice note" },
       { keys: ["Ctrl", "Shift", "F"], label: "Focus mode" },
+      { keys: ["Ctrl", "Alt", "S"], label: "Star / unstar the note" },
+      { keys: ["Ctrl", "Alt", "M"], label: "Move to a collection" },
       { keys: ["Ctrl", "B"], label: "Bold" },
       { keys: ["Ctrl", "I"], label: "Italic" },
       { keys: ["Ctrl", "U"], label: "Underline" },

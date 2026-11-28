@@ -127,6 +127,8 @@ export function NoteEditorClient({
   const [isFavorite, setIsFavorite] = useState(note?.isFavorite ?? false);
   const [isArchived, setIsArchived] = useState(note?.isArchived ?? false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  // Controlled so Ctrl+Alt+M can open the collection picker.
+  const [moveMenuOpen, setMoveMenuOpen] = useState(false);
 
   // Focus mode hides the sidebar and the app header. The sidebar's previous
   // state is restored on the way out (and if the editor unmounts mid-focus).
@@ -198,6 +200,8 @@ export function NoteEditorClient({
     complete: () => {},
     voice: () => {},
     focus: () => {},
+    star: () => {},
+    move: () => {},
   });
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -212,6 +216,12 @@ export function NoteEditorClient({
       } else if (key === "f" && e.shiftKey && !e.altKey) {
         e.preventDefault();
         shortcutHandlers.current.focus();
+      } else if (key === "s" && e.altKey) {
+        e.preventDefault();
+        shortcutHandlers.current.star();
+      } else if (key === "m" && e.altKey) {
+        e.preventDefault();
+        shortcutHandlers.current.move();
       }
     };
     document.addEventListener("keydown", onKeyDown);
@@ -310,6 +320,24 @@ export function NoteEditorClient({
         description: "Please try again.",
         variant: "destructive",
       });
+    }
+  };
+
+  const toggleFavoriteFromKeyboard = async () => {
+    if (!noteId) return;
+    const next = !isFavorite;
+    setIsFavorite(next);
+    try {
+      const response = await fetch(`/api/notes/${noteId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isFavorite: next }),
+      });
+      if (!response.ok) throw new Error();
+      toast({ title: next ? "Added to favorites" : "Removed from favorites" });
+    } catch {
+      setIsFavorite(!next);
+      toast({ title: "Couldn't update favorites", variant: "destructive" });
     }
   };
 
@@ -490,6 +518,8 @@ export function NoteEditorClient({
       complete: handleAiComplete,
       voice: openVoiceRecorder,
       focus: toggleFocusMode,
+      star: toggleFavoriteFromKeyboard,
+      move: () => setMoveMenuOpen(true),
     };
   });
 
@@ -548,13 +578,13 @@ export function NoteEditorClient({
           <SaveIndicator status={status} isDirty={isDirty} onRetry={handleSave} />
         </div>
         <div className="flex items-center gap-2">
-          <DropdownMenu>
+          <DropdownMenu open={moveMenuOpen} onOpenChange={setMoveMenuOpen}>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
                 size="sm"
                 className="h-8 max-w-[11rem] text-muted-foreground"
-                title="Move to collection"
+                title="Move to collection (Ctrl+Alt+M)"
               >
                 <FolderClosed className="h-3 w-3 sm:mr-2 shrink-0" />
                 <span className="hidden sm:inline truncate">
