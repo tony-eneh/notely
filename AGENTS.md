@@ -19,15 +19,16 @@ This file helps AI assistants understand the Notely project structure, patterns,
 
 | Category | Technology | Version | Purpose |
 |----------|------------|---------|---------|
-| **Framework** | Next.js | 16.1.1 | React framework with App Router |
+| **Framework** | Next.js | 16.2.2 | React framework with App Router |
 | **Language** | TypeScript | Latest | Type-safe development |
 | **Editor** | Plate | 48.0.5 | Rich text editor framework |
 | **UI Library** | Radix UI + shadcn/ui | Latest | Accessible component primitives |
 | **Styling** | Tailwind CSS | Latest | Utility-first CSS |
-| **Animation** | Framer Motion | 12.23.26 | Smooth animations |
-| **Database** | PostgreSQL (via Prisma) | 6.19.1 | Data persistence |
-| **ORM** | Prisma | 6.19.1 | Type-safe database access |
-| **Auth** | Clerk | 6.36.5 | Authentication & user management |
+| **Animation** | Motion (`motion/react`) | 12.23.26 | Smooth animations |
+| **Database** | PostgreSQL on Neon (via Prisma) | 6.19.3 | Data persistence |
+| **ORM** | Prisma | 6.19.3 | Type-safe database access |
+| **Auth** | Clerk | 7.10.10 | Authentication & user management |
+| **Storage** | Cloudflare R2 (private bucket) | AWS SDK v3 | Voice note audio |
 | **AI** | OpenAI via Vercel AI SDK | 6.0.5 | AI features (completion, search, summarization) |
 
 ## Architecture Patterns
@@ -116,17 +117,27 @@ content: {
 - **ui/** - shadcn/ui components (Button, Input, Dialog, etc.)
 - **editor/** - Plate editor configuration and toolbar
 - **layout/** - App shell (Sidebar, Header)
-- **notes/** - Note-specific components (NoteCard, NoteList, NoteEditor)
+- **notes/** - Note-specific components (NoteCard, NoteList, NoteEditorClient, TagInput, NoteActionsMenu)
+- **folders/** - `FoldersProvider` (folders and tags loaded by the dashboard layout, shared via context) and the "Move to" menu
+- **shortcuts/** - Global keyboard shortcuts and the `?` cheat sheet (the list lives in `src/lib/shortcuts.ts`)
+- **theme/** - `next-themes` provider and the light / dark / system toggle
 
 ### `/src/lib` - Utilities & Configuration
 
 - `db.ts` - Prisma client singleton
-- `ai.ts` - OpenAI client and model configuration
+- `ai.ts` - OpenAI client, model configuration and `aiErrorResponse`
+- `ai-quota.ts` - Per-user daily AI quota (`consumeAiQuota`, backed by the `AiUsage` table); call it in every route that hits OpenAI
+- `content.ts` - `extractPlainText` (Plate JSON to text) and `summarySourceHash`
+- `note-input.ts` - `parseNoteFields`: validates note create/update bodies
+- `folders.ts` - `resolveOwnedFolderId`: checks a folderId belongs to the user
+- `tags.ts` - Tag name cleanup and per-user `connectOrCreate`
+- `storage.ts` - R2 access: upload, signed URLs, and cleanup (`deleteNoteAudio`, `deletePrefix`)
 - `utils.ts` - General utilities (cn for classnames)
 
 ### `/src/hooks` - Custom React Hooks
 
-- `use-notes.ts` - Notes data fetching and mutations
+- `use-notes.ts` - Notes list fetching and optimistic mutations (delete has a 5s undo window)
+- `use-note-autosave.ts` - The editor's save engine: debounced autosave, create-on-first-content, flush on leave
 - `use-mobile.ts` - Responsive breakpoint detection
 - `use-toast.ts` - Toast notification system
 
@@ -269,7 +280,7 @@ NEXT_PUBLIC_CLERK_SIGN_UP_URL="/sign-up"
 
 - Plate configuration is in `src/components/editor/plugins.ts`
 - Toolbar in `src/components/editor/toolbar.tsx`
-- Content extraction helpers are inline in API routes
+- Plain-text extraction lives in `src/lib/content.ts` (`extractPlainText`)
 - Always test with various content types (headings, lists, code blocks)
 
 ### When Working with Styles
