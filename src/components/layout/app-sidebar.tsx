@@ -41,6 +41,7 @@ import { DeleteFolderDialog } from "./delete-folder-dialog";
 import { FolderItemMenu } from "./folder-item-menu";
 import { useFolders } from "@/components/folders/folders-context";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { useClerkTheme } from "@/components/theme/clerk-theme";
 import { Folder } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -70,6 +71,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
   const activeFolderId = searchParams.get("folderId");
   const activeTag = searchParams.get("tag");
   const { tags } = useFolders();
+  const clerkTheme = useClerkTheme();
    const { isMobile, setOpenMobile } = useSidebar();
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
   const [createFolderOpen, setCreateFolderOpen] = useState(false);
@@ -425,6 +427,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
           <div className="flex items-center gap-3">
             <UserButton
               appearance={{
+                theme: clerkTheme,
                 elements: {
                   avatarBox: "h-9 w-9 ring-2 ring-sidebar-primary/20",
                 },

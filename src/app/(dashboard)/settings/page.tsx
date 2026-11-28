@@ -8,6 +8,7 @@ import { usePush } from "@/hooks/use-push";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { OPEN_SHORTCUTS_EVENT } from "@/lib/shortcuts";
+import { useClerkTheme } from "@/components/theme/clerk-theme";
 
 const THEMES = [
   { value: "light", label: "Light", icon: Sun },
@@ -54,6 +55,7 @@ export default function SettingsPage() {
     () => false
   );
   const theme = isClient ? storedTheme : undefined;
+  const clerkTheme = useClerkTheme();
 
   const handleTest = async () => {
     try {
@@ -153,6 +155,7 @@ export default function SettingsPage() {
 
       <UserProfile
         appearance={{
+          theme: clerkTheme,
           elements: {
             rootBox: "w-full",
             card: "shadow-none border rounded-lg",
