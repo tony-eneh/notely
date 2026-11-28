@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
-import { Star, MoreHorizontal, Trash2, Archive, FolderOpen, Copy } from "lucide-react";
+import { Star, MoreHorizontal, Trash2, Archive, FolderOpen, Copy, Pin, PinOff } from "lucide-react";
 import { MoveToSubmenu } from "@/components/folders/move-to-menu";
 import { Highlight, previewAround } from "./highlight";
 import { NOTE_DRAG_TYPE } from "@/components/folders/folders-context";
@@ -27,6 +27,7 @@ interface NoteCardProps {
   onDelete?: (id: string) => void;
   onMove?: (id: string, folderId: string | null) => void;
   onDuplicate?: (id: string) => void;
+  onPin?: (id: string, isPinned: boolean) => void;
   /** Highlighted by keyboard navigation in the list. */
   selected?: boolean;
   /** Text search term to mark in the title and preview. */
@@ -40,6 +41,7 @@ export function NoteCard({
   onDelete,
   onMove,
   onDuplicate,
+  onPin,
   selected,
   highlight,
 }: NoteCardProps) {
@@ -73,6 +75,9 @@ export function NoteCard({
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
+                  {note.isPinned && (
+                    <Pin className="h-3.5 w-3.5 flex-shrink-0 text-primary" aria-label="Pinned" />
+                  )}
                   {note.isFavorite && (
                     <Star className="h-3.5 w-3.5 fill-primary text-primary flex-shrink-0" />
                   )}
@@ -114,6 +119,15 @@ export function NoteCard({
                       <Archive className="h-4 w-4" />
                       {note.isArchived ? "Unarchive" : "Archive"}
                     </DropdownMenuItem>
+                    {onPin && (
+                      <DropdownMenuItem
+                        onClick={() => onPin(note.id, !note.isPinned)}
+                        className="gap-2"
+                      >
+                        {note.isPinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}
+                        {note.isPinned ? "Unpin" : "Pin to top"}
+                      </DropdownMenuItem>
+                    )}
                     {onDuplicate && (
                       <DropdownMenuItem onClick={() => onDuplicate(note.id)} className="gap-2">
                         <Copy className="h-4 w-4" />

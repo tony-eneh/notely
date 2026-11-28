@@ -225,6 +225,25 @@ export function useNotes(options: NotesQuery = {}) {
     }
   };
 
+  const togglePin = async (id: string, isPinned: boolean) => {
+    const restore = snapshotRestore(id);
+    // Re-sort locally: pinned first, then by last edit, as the server does.
+    const sortPinned = (list: Note[]) =>
+      [...list].sort(
+        (a, b) =>
+          Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)) ||
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+      );
+    setNotes((prev) => sortPinned(prev.map((n) => (n.id === id ? { ...n, isPinned } : n))));
+    try {
+      await updateNote(id, { isPinned });
+      setNotes((prev) => sortPinned(prev));
+    } catch {
+      restore();
+      toast.error(isPinned ? "Couldn't pin the note" : "Couldn't unpin the note");
+    }
+  };
+
   const archiveNote = async (id: string) => {
     const note = notes.find((n) => n.id === id);
     if (!note) return;
@@ -314,5 +333,6 @@ export function useNotes(options: NotesQuery = {}) {
     archiveNote,
     moveNote,
     duplicateNote,
+    togglePin,
   };
 }

@@ -39,6 +39,7 @@ export default function NotesPage() {
     deleteNote,
     moveNote,
     duplicateNote,
+    togglePin,
   } = useNotes({ filter, query, useAi, folderId, tag });
   const { byId: foldersById } = useFolders();
 
@@ -165,6 +166,7 @@ export default function NotesPage() {
         onDelete={deleteNote}
         onMove={moveNote}
         onDuplicate={duplicateNote}
+        onPin={togglePin}
       />
     </div>
   );

@@ -18,6 +18,7 @@ export interface NoteFields {
   tags?: unknown;
   isFavorite?: boolean;
   isArchived?: boolean;
+  isPinned?: boolean;
   summary?: string | null;
   audioUrl?: string | null;
   audioSize?: number | null;
@@ -68,7 +69,7 @@ export function parseNoteFields(
   if (b.folderId !== undefined) fields.folderId = b.folderId;
   if (b.tags !== undefined) fields.tags = b.tags;
 
-  for (const key of ["isFavorite", "isArchived"] as const) {
+  for (const key of ["isFavorite", "isArchived", "isPinned"] as const) {
     if (b[key] !== undefined) {
       if (typeof b[key] !== "boolean") return fail(`${key} must be true or false`);
       fields[key] = b[key] as boolean;

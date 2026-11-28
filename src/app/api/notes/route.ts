@@ -57,9 +57,8 @@ export async function GET(request: Request) {
         folder: true,
         tags: true,
       },
-      orderBy: {
-        updatedAt: "desc",
-      },
+      // Pinned notes first, then most recently edited.
+      orderBy: [{ isPinned: "desc" }, { updatedAt: "desc" }],
     });
 
     return NextResponse.json(notes);

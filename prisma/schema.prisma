@@ -45,6 +45,7 @@ model Note {
   folder     Folder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
   tags       Tag[]
   isFavorite Boolean  @default(false)
+  isPinned   Boolean  @default(false) // Listed first in every view
   isArchived Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt

@@ -49,6 +49,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["K"], label: "Previous note" },
       { keys: ["Enter"], label: "Open note" },
       { keys: ["S"], label: "Star / unstar" },
+      { keys: ["P"], label: "Pin / unpin" },
       { keys: ["E"], label: "Archive / unarchive" },
       { keys: ["Delete"], label: "Delete (with undo)" },
     ],

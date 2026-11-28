@@ -15,6 +15,7 @@ export interface Note {
   userId: string;
   folderId: string | null;
   isFavorite: boolean;
+  isPinned?: boolean;
   isArchived: boolean;
   createdAt: Date;
   updatedAt: Date;

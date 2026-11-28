@@ -27,6 +27,7 @@ interface NoteListProps {
   onDelete?: (id: string) => void;
   onMove?: (id: string, folderId: string | null) => void;
   onDuplicate?: (id: string) => void;
+  onPin?: (id: string, isPinned: boolean) => void;
 }
 
 const EMPTY_STATES: Record<
@@ -77,6 +78,7 @@ export function NoteList({
   onDelete,
   onMove,
   onDuplicate,
+  onPin,
 }: NoteListProps) {
   const router = useRouter();
   // Keyboard selection (J/K); -1 until the user starts navigating.
@@ -119,6 +121,12 @@ export function NoteList({
             onFavorite(selectedNote.id, !selectedNote.isFavorite);
           }
           break;
+        case "p":
+          if (selectedNote && onPin) {
+            e.preventDefault();
+            onPin(selectedNote.id, !selectedNote.isPinned);
+          }
+          break;
         case "e":
           if (selectedNote && onArchive) {
             e.preventDefault();
@@ -137,7 +145,7 @@ export function NoteList({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [notes, selectedIndex, selectedNote, router, onFavorite, onArchive, onDelete]);
+  }, [notes, selectedIndex, selectedNote, router, onFavorite, onArchive, onDelete, onPin]);
 
   // Server-rendered defaults; corrected on mount so hydration matches.
   const [isOnline, setIsOnline] = useState(true);
@@ -274,6 +282,7 @@ export function NoteList({
                 onDelete={onDelete}
                 onMove={onMove}
                 onDuplicate={onDuplicate}
+                onPin={onPin}
               />
             </motion.div>
           ))}
