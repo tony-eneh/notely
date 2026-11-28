@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { Search, Sparkles } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Search, Sparkles, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { OPEN_SEARCH_EVENT } from "@/lib/shortcuts";
+import { useFolders } from "@/components/folders/folders-context";
 
 interface HeaderProps {
   title?: string;
@@ -24,6 +25,26 @@ export function Header({ title }: HeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isAiSearch, setIsAiSearch] = useState(false);
+
+  // Searching from inside a collection, Favorites or the Archive searches
+  // just that list unless the user widens it.
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { byId: foldersById } = useFolders();
+  const onList = pathname === "/notes";
+  const scopeFolderId = onList ? searchParams.get("folderId") : null;
+  const filterParam = onList ? searchParams.get("filter") : null;
+  const scopeFilter =
+    filterParam === "favorites" || filterParam === "archive" ? filterParam : null;
+  const scopeLabel = scopeFolderId
+    ? foldersById.get(scopeFolderId)?.name ?? "this collection"
+    : scopeFilter === "favorites"
+      ? "Favorites"
+      : scopeFilter === "archive"
+        ? "Archive"
+        : null;
+  const [searchEverywhere, setSearchEverywhere] = useState(false);
+  const scoped = Boolean(scopeLabel) && !searchEverywhere;
 
   // Keyboard shortcut
   useEffect(() => {
@@ -47,13 +68,14 @@ export function Header({ title }: HeaderProps) {
     e.preventDefault();
     if (!searchQuery.trim()) return;
 
-    if (isAiSearch) {
-      router.push(`/notes?q=${encodeURIComponent(searchQuery)}&ai=true`);
-    } else {
-      router.push(`/notes?q=${encodeURIComponent(searchQuery)}`);
-    }
+    const params = new URLSearchParams({ q: searchQuery });
+    if (isAiSearch) params.set("ai", "true");
+    if (scoped && scopeFolderId) params.set("folderId", scopeFolderId);
+    if (scoped && scopeFilter) params.set("filter", scopeFilter);
+    router.push(`/notes?${params}`);
     setSearchOpen(false);
     setSearchQuery("");
+    setSearchEverywhere(false);
   };
 
   return (
@@ -99,6 +121,34 @@ export function Header({ title }: HeaderProps) {
                 autoFocus
               />
             </div>
+            {scopeLabel && (
+              <div className="flex items-center gap-2 border-b border-border/50 px-4 py-2 text-xs text-muted-foreground bg-card">
+                {scoped ? (
+                  <>
+                    <span>Searching in</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">
+                      {scopeLabel}
+                      <button
+                        type="button"
+                        onClick={() => setSearchEverywhere(true)}
+                        aria-label="Search all notes instead"
+                        className="rounded-full hover:bg-primary/20"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setSearchEverywhere(false)}
+                    className="hover:text-foreground hover:underline"
+                  >
+                    Search only in {scopeLabel}
+                  </button>
+                )}
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3 p-4 bg-muted/30">
               <Button
                 type="button"

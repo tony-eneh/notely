@@ -4,6 +4,7 @@ import { embed, embedMany, cosineSimilarity } from "ai";
 import { embeddingModel, defaultModel, aiErrorResponse } from "@/lib/ai";
 import { generateText } from "ai";
 import { db } from "@/lib/db";
+import { Prisma } from "@prisma/client";
 import { Note, Folder, Tag } from "@/types";
 
 interface NoteWithRelations extends Note {
@@ -29,7 +30,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { query, useAi = false } = await request.json();
+    const { query, useAi = false, folderId, filter } = await request.json();
+
+    // Optional scope: one collection, Favorites or the Archive.
+    const scope: Prisma.NoteWhereInput = {
+      isArchived: filter === "archive",
+      ...(filter === "favorites" ? { isFavorite: true } : {}),
+      ...(typeof folderId === "string" && folderId ? { folderId } : {}),
+    };
 
     if (!query || query.trim().length === 0) {
       return NextResponse.json({ error: "Query is required" }, { status: 400 });
@@ -37,10 +45,10 @@ export async function POST(request: Request) {
 
     if (useAi) {
       // AI-powered semantic search
-      return await semanticSearch(userId, query);
+      return await semanticSearch(userId, query, scope);
     } else {
       // Regular text search
-      return await textSearch(userId, query);
+      return await textSearch(userId, query, scope);
     }
   } catch (error) {
     const { status, body } = aiErrorResponse("AI_SEARCH", error);
@@ -49,11 +57,11 @@ export async function POST(request: Request) {
 }
 
 // Regular text search using database
-async function textSearch(userId: string, query: string) {
+async function textSearch(userId: string, query: string, scope: Prisma.NoteWhereInput) {
   const notes = await db.note.findMany({
     where: {
+      ...scope,
       userId,
-      isArchived: false,
       OR: [
         { title: { contains: query, mode: "insensitive" } },
         { plainText: { contains: query, mode: "insensitive" } },
@@ -71,13 +79,13 @@ async function textSearch(userId: string, query: string) {
 }
 
 // AI-powered semantic search using embeddings
-async function semanticSearch(userId: string, query: string) {
+async function semanticSearch(userId: string, query: string, scope: Prisma.NoteWhereInput) {
   // Embeddings are computed per request, so cap the candidate set to keep the
   // request inside the serverless time limit. Newest notes win.
   const allNotes = await db.note.findMany({
     where: {
+      ...scope,
       userId,
-      isArchived: false,
       plainText: { not: null },
     },
     include: {

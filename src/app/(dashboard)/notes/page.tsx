@@ -87,7 +87,15 @@ export default function NotesPage() {
             <p className="text-muted-foreground ml-[52px]">
               {isLoading
                 ? `Searching for “${query}”…`
-                : `${notes.length} ${notes.length === 1 ? "result" : "results"} for “${query}”`}
+                : `${notes.length} ${notes.length === 1 ? "result" : "results"} for “${query}”${
+                    folderId
+                      ? ` in ${foldersById.get(folderId)?.name ?? "this collection"}`
+                      : filter === "favorites"
+                        ? " in Favorites"
+                        : filter === "archive"
+                          ? " in the Archive"
+                          : ""
+                  }`}
             </p>
           ) : (
             <p className="text-muted-foreground ml-[52px]">

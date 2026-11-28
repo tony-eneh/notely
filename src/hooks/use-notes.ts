@@ -42,7 +42,12 @@ export function useNotes(options: NotesQuery = {}) {
         const response = await fetch("/api/ai/search", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query: params.query, useAi: true }),
+          body: JSON.stringify({
+            query: params.query,
+            useAi: true,
+            folderId: params.folderId,
+            filter: params.filter,
+          }),
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
