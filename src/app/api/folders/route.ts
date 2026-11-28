@@ -14,8 +14,13 @@ export async function GET() {
     const folders = await db.folder.findMany({
       where: { userId, parentId: null },
       include: {
-        children: true,
-        _count: { select: { notes: true } },
+        children: {
+          orderBy: { name: "asc" },
+          include: {
+            _count: { select: { notes: { where: { isArchived: false } } } },
+          },
+        },
+        _count: { select: { notes: { where: { isArchived: false } } } },
       },
       orderBy: { name: "asc" },
     });

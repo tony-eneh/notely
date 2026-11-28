@@ -88,6 +88,15 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
   // document counts as an edit, or merely clicking into a note would save it
   // and bump it to the top of the list.
   const lastContentJson = useRef(JSON.stringify(content));
+  // The sidebar's counts are rendered by the layout, which client navigation
+  // keeps as is; refresh it on the way out if this page changed them.
+  const countsChanged = useRef(false);
+  useEffect(() => {
+    const flag = countsChanged;
+    return () => {
+      if (flag.current) router.refresh();
+    };
+  }, [router]);
 
   const { noteId, status, isDirty, markDirty, saveNow } = useNoteAutosave({
     initialNoteId: note?.id,
@@ -101,6 +110,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
       transcriptionStatus,
     },
     onCreated: (id) => {
+      countsChanged.current = true;
       // Swap the URL without a navigation: routing to /notes/[id] would mount
       // a fresh editor mid-sentence and drop whatever was typed meanwhile.
       window.history.replaceState(null, "", `/notes/${id}`);
@@ -188,8 +198,10 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
       });
       if (!response.ok) throw new Error();
       // Refresh the sidebar counts. Not for a note created on this page: its
-      // URL was swapped by hand, so a refresh would remount the editor.
-      if (!isNew) router.refresh();
+      // URL was swapped by hand, so a refresh would remount the editor. The
+      // unmount refresh covers it instead.
+      if (isNew) countsChanged.current = true;
+      else router.refresh();
       toast({
         title: targetFolderId
           ? `Moved to ${foldersById.get(targetFolderId)?.name ?? "collection"}`

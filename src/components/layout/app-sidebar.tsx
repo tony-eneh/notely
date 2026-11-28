@@ -318,7 +318,12 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                                         className="h-3 w-3"
                                         style={{ color: child.color || 'var(--sidebar-primary)' }}
                                       />
-                                      <span className="text-sidebar-foreground/70">{child.name}</span>
+                                      <span className="flex-1 truncate text-sidebar-foreground/70">{child.name}</span>
+                                      {child._count && (
+                                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-sidebar-accent text-sidebar-foreground/50">
+                                          {child._count.notes}
+                                        </span>
+                                      )}
                                     </Link>
                                   </SidebarMenuSubButton>
                                 </SidebarMenuSubItem>

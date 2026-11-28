@@ -16,6 +16,7 @@ import { motion } from "motion/react";
 import { useNotes } from "@/hooks/use-notes";
 import { NoteList } from "@/components/notes";
 import { Button } from "@/components/ui/button";
+import { useFolders } from "@/components/folders/folders-context";
 
 export default function NotesPage() {
   const searchParams = useSearchParams();
@@ -34,10 +35,11 @@ export default function NotesPage() {
     deleteNote,
     moveNote,
   } = useNotes({ filter, query, useAi, folderId });
+  const { byId: foldersById } = useFolders();
 
   const getTitle = () => {
     if (query) return `Search Results`;
-    if (folderId) return notes[0]?.folder?.name || "Collection";
+    if (folderId) return foldersById.get(folderId)?.name || "Collection";
     if (filter === "favorites") return "Favorites";
     if (filter === "archive") return "Archive";
     return "All Notes";

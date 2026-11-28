@@ -94,6 +94,7 @@ export function useNotes(options: NotesQuery = {}) {
     if (!response.ok) throw new Error("Failed to create note");
     const newNote = await response.json();
     setNotes((prev) => [newNote, ...prev]);
+    router.refresh();
     return newNote;
   };
 
@@ -119,6 +120,7 @@ export function useNotes(options: NotesQuery = {}) {
 
     if (!response.ok) throw new Error("Failed to delete note");
     setNotes((prev) => prev.filter((note) => note.id !== id));
+    router.refresh();
   };
 
   const toggleFavorite = async (id: string, isFavorite: boolean) => {
@@ -134,6 +136,7 @@ export function useNotes(options: NotesQuery = {}) {
     // The archive view lists archived notes and every other view lists
     // unarchived ones, so a toggled note no longer belongs in the current list.
     setNotes((prev) => prev.filter((n) => n.id !== id));
+    router.refresh();
   };
 
   const moveNote = async (id: string, targetFolderId: string | null) => {

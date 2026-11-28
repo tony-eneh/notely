@@ -26,10 +26,15 @@ export default async function DashboardLayout({
         parentId: null, // Only top-level folders
       },
       include: {
-        children: true,
-        _count: {
-          select: { notes: true },
+        children: {
+          orderBy: { name: "asc" },
+          include: {
+            _count: { select: { notes: { where: { isArchived: false } } } },
+          },
         },
+        // Archived notes are hidden from the collection view, so they don't
+        // count either.
+        _count: { select: { notes: { where: { isArchived: false } } } },
       },
       orderBy: {
         name: "asc",
