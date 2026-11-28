@@ -13,6 +13,8 @@ const isPublicRoute = createRouteMatcher([
   "/share-target",
   // Public read-only pages for notes shared by link.
   "/s/(.*)",
+  // Called by a scheduler, not a browser; checks CRON_SECRET itself.
+  "/api/cron(.*)",
 ]);
 
 export default clerkMiddleware(async (auth, request) => {

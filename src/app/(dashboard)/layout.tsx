@@ -5,6 +5,7 @@ import { AppSidebar, Header } from "@/components/layout";
 import { db } from "@/lib/db";
 import { FoldersProvider, type TagSummary } from "@/components/folders/folders-context";
 import { KeyboardShortcuts } from "@/components/shortcuts/keyboard-shortcuts";
+import { RemindersWatcher } from "@/components/notes/reminders-watcher";
 
 export default async function DashboardLayout({
   children,
@@ -75,6 +76,7 @@ export default async function DashboardLayout({
         </SidebarInset>
       </SidebarProvider>
       <KeyboardShortcuts />
+      <RemindersWatcher />
     </FoldersProvider>
   );
 }

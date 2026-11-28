@@ -24,6 +24,7 @@ export interface NoteFields {
   audioSize?: number | null;
   audioDuration?: number | null;
   transcriptionStatus?: (typeof TRANSCRIPTION_STATUSES)[number];
+  remindAt?: Date | null;
 }
 
 type Result = { ok: true; fields: NoteFields } | { ok: false; error: string };
@@ -114,6 +115,16 @@ export function parseNoteFields(
       return fail("transcriptionStatus is invalid");
     }
     fields.transcriptionStatus = status as (typeof TRANSCRIPTION_STATUSES)[number];
+  }
+
+  if (b.remindAt !== undefined) {
+    if (b.remindAt === null) {
+      fields.remindAt = null;
+    } else {
+      const date = typeof b.remindAt === "string" ? new Date(b.remindAt) : null;
+      if (!date || Number.isNaN(date.getTime())) return fail("remindAt must be a date");
+      fields.remindAt = date;
+    }
   }
 
   return { ok: true, fields };

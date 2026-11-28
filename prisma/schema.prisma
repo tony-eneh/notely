@@ -50,6 +50,8 @@ model Note {
   isPinned   Boolean  @default(false) // Listed first in every view
   deletedAt  DateTime? // In the Trash since; purged after 30 days
   shareToken String?   @unique // Public read-only link /s/<token>; null = not shared
+  remindAt       DateTime? // When to remind the owner about this note
+  reminderSentAt DateTime? // Set once that reminder has been delivered
   isArchived Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -58,6 +60,7 @@ model Note {
   @@index([folderId])
   @@index([createdAt])
   @@index([userId, deletedAt])
+  @@index([remindAt])
 }
 
 model Folder {

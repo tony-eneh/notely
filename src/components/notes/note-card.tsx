@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Check,
   CheckSquare,
+  Bell,
 } from "lucide-react";
 import { MoveToSubmenu } from "@/components/folders/move-to-menu";
 import { Highlight, previewAround } from "./highlight";
@@ -131,6 +132,12 @@ export function NoteCard({
             <div className="flex items-start justify-between gap-3">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
+                  {note.remindAt && new Date(note.remindAt) > new Date() && (
+                    <Bell
+                      className="h-3.5 w-3.5 flex-shrink-0 text-primary"
+                      aria-label={`Reminder ${new Date(note.remindAt).toLocaleString()}`}
+                    />
+                  )}
                   {note.isPinned && (
                     <Pin className="h-3.5 w-3.5 flex-shrink-0 text-primary" aria-label="Pinned" />
                   )}

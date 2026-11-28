@@ -44,6 +44,7 @@ import { SaveStatus, useNoteAutosave } from "@/hooks/use-note-autosave";
 import { NoteActionsMenu } from "./note-actions-menu";
 import { TagInput } from "./tag-input";
 import { ShareButton } from "./share-dialog";
+import { ReminderButton } from "./reminder-button";
 import { VersionHistoryDialog } from "./version-history-dialog";
 import { NOTE_TEMPLATES, type NoteTemplate } from "@/lib/templates";
 import type { PlateEditorHandle } from "@/components/editor/plate-editor";
@@ -137,6 +138,7 @@ export function NoteEditorClient({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isTrashed, setIsTrashed] = useState(Boolean(note?.deletedAt));
   const [shareToken, setShareToken] = useState<string | null>(note?.shareToken ?? null);
+  const [remindAt, setRemindAt] = useState<Date | null>(note?.remindAt ? new Date(note.remindAt) : null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const restoreFromTrash = async () => {
     if (!noteId) return;
@@ -839,6 +841,11 @@ export function NoteEditorClient({
               </>
             )}
           </Button>
+          <ReminderButton
+            noteId={isTrashed ? undefined : noteId}
+            remindAt={remindAt}
+            onChange={setRemindAt}
+          />
           <ShareButton
             noteId={isTrashed ? undefined : noteId}
             shareToken={shareToken}

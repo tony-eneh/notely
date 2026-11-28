@@ -88,6 +88,7 @@ export async function PATCH(
       audioSize,
       audioDuration,
       transcriptionStatus,
+      remindAt,
     } = parsed.fields;
 
     const tagNames = normalizeTagNames(tags);
@@ -129,6 +130,8 @@ export async function PATCH(
         audioSize,
         audioDuration,
         transcriptionStatus,
+        // A new or cleared reminder hasn't been delivered yet.
+        ...(remindAt !== undefined ? { remindAt, reminderSentAt: null } : {}),
         tags: tagNames
           ? {
               set: [], // Replace the note's tags with exactly this list
