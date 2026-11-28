@@ -15,7 +15,7 @@ export function SlashCommandMenu() {
   const editor = useEditorRef();
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [selectedIndexState, setSelectedIndex] = useState(0);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -24,6 +24,9 @@ export function SlashCommandMenu() {
     item.label.toLowerCase().includes(search.toLowerCase()) ||
     item.description.toLowerCase().includes(search.toLowerCase())
   );
+  // Kept within the filtered list as it shrinks (derived, not reset in an
+  // effect, which re-rendered once more on every keystroke).
+  const selectedIndex = Math.min(selectedIndexState, Math.max(0, filteredItems.length - 1));
 
   const executeCommand = useCallback((item: SlashMenuItem) => {
     if (!editor || !editor.selection) return;
@@ -207,12 +210,7 @@ export function SlashCommandMenu() {
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  // Reset selected index when filtered items change
-  useEffect(() => {
-    if (selectedIndex >= filteredItems.length) {
-      setSelectedIndex(Math.max(0, filteredItems.length - 1));
-    }
-  }, [filteredItems.length, selectedIndex]);
+
 
   if (!isOpen || filteredItems.length === 0) return null;
 

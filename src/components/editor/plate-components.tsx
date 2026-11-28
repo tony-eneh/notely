@@ -1,5 +1,8 @@
 "use client";
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- Plate hands render
+   components untyped props (attributes, element, editor...), filtered below
+   before they reach the DOM. */
 import React from "react";
 import { useTodoListElement, useTodoListElementState } from "@udecode/plate-list/react";
 import type { TTodoListItemElement } from "@udecode/plate-list";
