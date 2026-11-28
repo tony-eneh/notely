@@ -46,6 +46,18 @@
           "sizes": "192x192"
         }
       ]
+    },
+    {
+      "name": "Record Voice Note",
+      "short_name": "Record",
+      "description": "Start a new note by recording",
+      "url": "/notes/new?record=1",
+      "icons": [
+        {
+          "src": "/icon-192x192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ],
   "share_target": {

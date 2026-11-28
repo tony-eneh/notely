@@ -65,6 +65,8 @@ interface NoteEditorClientProps {
   folderId?: string;
   /** Tags a new note starts with (from /notes/new?tag=). */
   initialTags?: string[];
+  /** Open the voice recorder straight away (the "Record" app shortcut). */
+  startRecording?: boolean;
 }
 
 export function NoteEditorClient({
@@ -72,6 +74,7 @@ export function NoteEditorClient({
   isNew = false,
   folderId: initialFolderId,
   initialTags,
+  startRecording = false,
 }: NoteEditorClientProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -92,7 +95,7 @@ export function NoteEditorClient({
   // (AI continuation, voice transcription) needs a remount to become visible.
   const [editorVersion, setEditorVersion] = useState(0);
   const editorHandle = useRef<PlateEditorHandle | null>(null);
-  const [showVoiceRecorder, setShowVoiceRecorder] = useState(false);
+  const [showVoiceRecorder, setShowVoiceRecorder] = useState(startRecording);
   // Legacy Blob URLs are rewritten here, so the next save stores the R2 route
   const [audioUrl, setAudioUrl] = useState(resolveAudioUrl(note?.audioUrl || ""));
   const [audioSize, setAudioSize] = useState(note?.audioSize || undefined);
