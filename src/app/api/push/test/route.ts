@@ -5,7 +5,9 @@ import { db } from "@/lib/db";
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 const PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY;
-const SUBJECT = process.env.VAPID_SUBJECT || "mailto:admin@example.com";
+// Push services use this to contact the sender about problems, so a
+// placeholder address is worse than failing clearly.
+const SUBJECT = process.env.VAPID_SUBJECT;
 
 // Configure lazily inside the request. Doing this at module scope makes an
 // invalid or placeholder VAPID key crash `next build` while it collects page
@@ -13,6 +15,9 @@ const SUBJECT = process.env.VAPID_SUBJECT || "mailto:admin@example.com";
 function configureVapid(): string | null {
   if (!PUBLIC_KEY || !PRIVATE_KEY) {
     return "VAPID keys missing";
+  }
+  if (!SUBJECT) {
+    return "VAPID_SUBJECT missing (a mailto: or https: contact)";
   }
   try {
     webpush.setVapidDetails(SUBJECT, PUBLIC_KEY, PRIVATE_KEY);
