@@ -21,6 +21,7 @@ interface NoteListProps {
   onFavorite?: (id: string, isFavorite: boolean) => void;
   onArchive?: (id: string) => void;
   onDelete?: (id: string) => void;
+  onMove?: (id: string, folderId: string | null) => void;
 }
 
 const EMPTY_STATES: Record<
@@ -63,6 +64,7 @@ export function NoteList({
   onFavorite,
   onArchive,
   onDelete,
+  onMove,
 }: NoteListProps) {
   // Server-rendered defaults; corrected on mount so hydration matches.
   const [isOnline, setIsOnline] = useState(true);
@@ -193,6 +195,7 @@ export function NoteList({
                 onFavorite={onFavorite}
                 onArchive={onArchive}
                 onDelete={onDelete}
+                onMove={onMove}
               />
             </motion.div>
           ))}

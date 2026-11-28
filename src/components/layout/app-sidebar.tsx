@@ -37,6 +37,14 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CreateFolderDialog } from "./create-folder-dialog";
 import { Folder } from "@/types";
+import { useToast } from "@/hooks/use-toast";
+import {
+  NOTE_DRAG_TYPE,
+  NOTES_CHANGED_EVENT,
+} from "@/components/folders/folders-context";
+
+// Drop target key for "All Notes", which takes a note out of its collection.
+const UNFILED = "__unfiled__";
 
 const mainNavItems = [
   { title: "All Notes", href: "/notes", icon: FileText, filter: null },
@@ -58,6 +66,53 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
    const { isMobile, setOpenMobile } = useSidebar();
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
   const [createFolderOpen, setCreateFolderOpen] = useState(false);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  // Drag a note card onto a collection (or onto All Notes to unfile it).
+  const dropProps = (targetId: string, label: string) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes(NOTE_DRAG_TYPE)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      if (dropTarget !== targetId) setDropTarget(targetId);
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+        setDropTarget((current) => (current === targetId ? null : current));
+      }
+    },
+    onDrop: async (e: React.DragEvent) => {
+      const noteId = e.dataTransfer.getData(NOTE_DRAG_TYPE);
+      setDropTarget(null);
+      if (!noteId) return;
+      e.preventDefault();
+
+      const folderId = targetId === UNFILED ? null : targetId;
+      try {
+        const response = await fetch(`/api/notes/${noteId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ folderId }),
+        });
+        if (!response.ok) throw new Error();
+        window.dispatchEvent(new Event(NOTES_CHANGED_EVENT));
+        router.refresh();
+        toast({
+          title: folderId ? `Moved to ${label}` : "Removed from collection",
+        });
+      } catch {
+        toast({
+          title: "Couldn't move the note",
+          description: "Please try again.",
+          variant: "destructive",
+        });
+      }
+    },
+  });
+
+  const dropHighlight = (targetId: string) =>
+    dropTarget === targetId && "ring-2 ring-sidebar-primary/60 bg-sidebar-accent";
 
   const closeMobile = () => {
     if (isMobile) setOpenMobile(false);
@@ -129,13 +184,17 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                     !activeFolderId &&
                     activeFilter === item.filter;
                   return (
-                    <SidebarMenuItem key={item.href}>
+                    <SidebarMenuItem
+                      key={item.href}
+                      {...(item.filter === null ? dropProps(UNFILED, item.title) : {})}
+                    >
                       <SidebarMenuButton
                         asChild
                         isActive={isActive}
                         className={cn(
                           "relative px-3 py-2.5 transition-all duration-200",
-                          isActive && "bg-sidebar-accent sidebar-item-active"
+                          isActive && "bg-sidebar-accent sidebar-item-active",
+                          item.filter === null && dropHighlight(UNFILED)
                         )}
                       >
                         <Link href={item.href} onClick={closeMobile}>
@@ -189,7 +248,13 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                 ) : (
                   folders.map((folder) => (
                     <SidebarMenuItem key={folder.id}>
-                      <div className="flex items-center gap-0.5">
+                      <div
+                        className={cn(
+                          "flex items-center gap-0.5 rounded-md transition-colors",
+                          dropHighlight(folder.id)
+                        )}
+                        {...dropProps(folder.id, folder.name)}
+                      >
                       {folder.children && folder.children.length > 0 ? (
                         <button
                           type="button"
@@ -239,11 +304,14 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                           >
                             <SidebarMenuSub>
                               {folder.children.map((child) => (
-                                <SidebarMenuSubItem key={child.id}>
+                                <SidebarMenuSubItem
+                                  key={child.id}
+                                  {...dropProps(child.id, child.name)}
+                                >
                                   <SidebarMenuSubButton
                                     asChild
                                     isActive={activeFolderId === child.id}
-                                    className="py-2"
+                                    className={cn("py-2", dropHighlight(child.id))}
                                   >
                                     <Link href={`/notes?folderId=${child.id}`} onClick={closeMobile}>
                                       <FolderClosed

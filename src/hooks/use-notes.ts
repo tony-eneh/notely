@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { Note } from "@/types";
+import { NOTES_CHANGED_EVENT } from "@/components/folders/folders-context";
 
 export interface NotesQuery {
   filter?: string;
@@ -12,6 +14,7 @@ export interface NotesQuery {
 
 export function useNotes(options: NotesQuery = {}) {
   const { filter, query, useAi = false, folderId } = options;
+  const router = useRouter();
 
   const [notes, setNotes] = useState<Note[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -74,6 +77,13 @@ export function useNotes(options: NotesQuery = {}) {
     fetchNotes({ filter, query, useAi, folderId });
   }, [filter, query, useAi, folderId, fetchNotes]);
 
+  // Something outside this hook (a drop on the sidebar) changed notes.
+  useEffect(() => {
+    const refetch = () => fetchNotes({ filter, query, useAi, folderId });
+    window.addEventListener(NOTES_CHANGED_EVENT, refetch);
+    return () => window.removeEventListener(NOTES_CHANGED_EVENT, refetch);
+  }, [filter, query, useAi, folderId, fetchNotes]);
+
   const createNote = async (data: Partial<Note>) => {
     const response = await fetch("/api/notes", {
       method: "POST",
@@ -126,6 +136,17 @@ export function useNotes(options: NotesQuery = {}) {
     setNotes((prev) => prev.filter((n) => n.id !== id));
   };
 
+  const moveNote = async (id: string, targetFolderId: string | null) => {
+    await updateNote(id, { folderId: targetFolderId });
+
+    // Inside a collection view, a note moved elsewhere no longer belongs here.
+    if (folderId && targetFolderId !== folderId) {
+      setNotes((prev) => prev.filter((n) => n.id !== id));
+    }
+    // Sidebar counts are rendered on the server.
+    router.refresh();
+  };
+
   return {
     notes,
     isLoading,
@@ -137,5 +158,6 @@ export function useNotes(options: NotesQuery = {}) {
     deleteNote,
     toggleFavorite,
     archiveNote,
+    moveNote,
   };
 }

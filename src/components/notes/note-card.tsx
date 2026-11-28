@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { Star, MoreHorizontal, Trash2, Archive, FolderOpen } from "lucide-react";
+import { MoveToSubmenu } from "@/components/folders/move-to-menu";
+import { NOTE_DRAG_TYPE } from "@/components/folders/folders-context";
 import { motion } from "motion/react";
 
 import { cn } from "@/lib/utils";
@@ -23,9 +25,10 @@ interface NoteCardProps {
   onFavorite?: (id: string, isFavorite: boolean) => void;
   onArchive?: (id: string) => void;
   onDelete?: (id: string) => void;
+  onMove?: (id: string, folderId: string | null) => void;
 }
 
-export function NoteCard({ note, onFavorite, onArchive, onDelete }: NoteCardProps) {
+export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove }: NoteCardProps) {
   const preview = note.plainText?.slice(0, 120) || "Start writing...";
 
   return (
@@ -35,6 +38,15 @@ export function NoteCard({ note, onFavorite, onArchive, onDelete }: NoteCardProp
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.3, ease: "easeOut" }}
     >
+      {/* Native drag so a card can be dropped on a sidebar collection. The
+          link inside is what starts the drag; this wrapper tags it. (motion's
+          own onDragStart is its gesture API, hence the plain div.) */}
+      <div
+        onDragStart={(e) => {
+          e.dataTransfer.setData(NOTE_DRAG_TYPE, note.id);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+      >
       <Link href={`/notes/${note.id}`}>
         <Card className="card-paper group relative overflow-hidden transition-all duration-300 hover:shadow-lg border-border/50 hover:border-primary/20">
           {/* Accent Line on Hover */}
@@ -81,6 +93,12 @@ export function NoteCard({ note, onFavorite, onArchive, onDelete }: NoteCardProp
                       <Archive className="h-4 w-4" />
                       {note.isArchived ? "Unarchive" : "Archive"}
                     </DropdownMenuItem>
+                    {onMove && (
+                      <MoveToSubmenu
+                        currentFolderId={note.folderId}
+                        onMove={(folderId) => onMove(note.id, folderId)}
+                      />
+                    )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       onClick={() => onDelete?.(note.id)}
@@ -131,6 +149,7 @@ export function NoteCard({ note, onFavorite, onArchive, onDelete }: NoteCardProp
           </CardContent>
         </Card>
       </Link>
+      </div>
     </motion.div>
   );
 }

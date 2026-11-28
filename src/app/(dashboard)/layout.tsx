@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar, Header } from "@/components/layout";
 import { db } from "@/lib/db";
+import { FoldersProvider } from "@/components/folders/folders-context";
 
 export default async function DashboardLayout({
   children,
@@ -40,14 +41,16 @@ export default async function DashboardLayout({
   }
 
   return (
-    <SidebarProvider>
-      <AppSidebar folders={folders} />
-      <SidebarInset>
-        <Header />
-        <main className="flex-1 overflow-auto">
-          {children}
-        </main>
-      </SidebarInset>
-    </SidebarProvider>
+    <FoldersProvider folders={folders}>
+      <SidebarProvider>
+        <AppSidebar folders={folders} />
+        <SidebarInset>
+          <Header />
+          <main className="flex-1 overflow-auto">
+            {children}
+          </main>
+        </SidebarInset>
+      </SidebarProvider>
+    </FoldersProvider>
   );
 }

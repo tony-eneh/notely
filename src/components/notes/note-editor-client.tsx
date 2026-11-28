@@ -10,6 +10,7 @@ import {
   Sparkles,
   Wand2,
   FileText,
+  FolderClosed,
 } from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -27,6 +28,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Note } from "@/types";
 import { resolveAudioUrl } from "@/lib/audio-url";
 import { VoiceNoteRecorder, AudioPlayer } from "@/components/notes";
+import { useFolders } from "@/components/folders/folders-context";
+import { MoveToMenuItems } from "@/components/folders/move-to-menu";
 
 // Plate's NodeIdPlugin stamps random ids onto nodes, so a server render never
 // matches the client one and React throws away the whole tree on hydration.
@@ -53,9 +56,14 @@ interface NoteEditorClientProps {
   folderId?: string;
 }
 
-export function NoteEditorClient({ note, isNew = false, folderId }: NoteEditorClientProps) {
+export function NoteEditorClient({ note, isNew = false, folderId: initialFolderId }: NoteEditorClientProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const { byId: foldersById } = useFolders();
+  const [folderId, setFolderId] = useState<string | null>(
+    note?.folderId ?? initialFolderId ?? null
+  );
+  const folderName = folderId ? foldersById.get(folderId)?.name : undefined;
   const [title, setTitle] = useState(note?.title || "");
   const [content, setContent] = useState<unknown[]>(
     (note?.content as unknown[]) || [{ type: "p", children: [{ text: "" }] }]
@@ -277,6 +285,35 @@ export function NoteEditorClient({ note, isNew = false, folderId }: NoteEditorCl
     }
   };
 
+  const handleMove = async (targetFolderId: string | null) => {
+    const previous = folderId;
+    setFolderId(targetFolderId);
+    // An unsaved note just remembers the choice and sends it on create.
+    if (!noteId) return;
+
+    try {
+      const response = await fetch(`/api/notes/${noteId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folderId: targetFolderId }),
+      });
+      if (!response.ok) throw new Error();
+      router.refresh();
+      toast({
+        title: targetFolderId
+          ? `Moved to ${foldersById.get(targetFolderId)?.name ?? "collection"}`
+          : "Removed from collection",
+      });
+    } catch {
+      setFolderId(previous);
+      toast({
+        title: "Couldn't move the note",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setTitle(e.target.value);
     setHasChanges(true);
@@ -434,6 +471,24 @@ export function NoteEditorClient({ note, isNew = false, folderId }: NoteEditorCl
           )}
         </div>
         <div className="flex items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 max-w-[11rem] text-muted-foreground"
+                title="Move to collection"
+              >
+                <FolderClosed className="h-3 w-3 sm:mr-2 shrink-0" />
+                <span className="hidden sm:inline truncate">
+                  {folderName ?? "No collection"}
+                </span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52 max-h-80 overflow-y-auto">
+              <MoveToMenuItems currentFolderId={folderId} onMove={handleMove} />
+            </DropdownMenuContent>
+          </DropdownMenu>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button

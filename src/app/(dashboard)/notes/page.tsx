@@ -32,6 +32,7 @@ export default function NotesPage() {
     toggleFavorite,
     archiveNote,
     deleteNote,
+    moveNote,
   } = useNotes({ filter, query, useAi, folderId });
 
   const getTitle = () => {
@@ -129,6 +130,7 @@ export default function NotesPage() {
         onFavorite={toggleFavorite}
         onArchive={archiveNote}
         onDelete={deleteNote}
+        onMove={moveNote}
       />
     </div>
   );
