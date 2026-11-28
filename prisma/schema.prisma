@@ -44,6 +44,7 @@ model Note {
   folderId   String?
   folder     Folder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
   tags       Tag[]
+  versions   NoteVersion[]
   isFavorite Boolean  @default(false)
   isPinned   Boolean  @default(false) // Listed first in every view
   deletedAt  DateTime? // In the Trash since; purged after 30 days
@@ -87,6 +88,19 @@ model Tag {
 
   @@unique([userId, name])
   @@index([userId])
+}
+
+// Earlier states of a note, snapshotted on save (see lib/versions.ts).
+model NoteVersion {
+  id        String   @id @default(cuid())
+  noteId    String
+  note      Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  userId    String
+  title     String
+  content   Json?
+  createdAt DateTime @default(now())
+
+  @@index([noteId, createdAt])
 }
 
 // Per-user, per-day count of AI calls, for the daily quota in lib/ai-quota.ts.

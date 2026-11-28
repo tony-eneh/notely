@@ -40,6 +40,7 @@ import { SaveStatus, useNoteAutosave } from "@/hooks/use-note-autosave";
 import { NoteActionsMenu } from "./note-actions-menu";
 import { TagInput } from "./tag-input";
 import { ShareButton } from "./share-dialog";
+import { VersionHistoryDialog } from "./version-history-dialog";
 import { NOTE_TEMPLATES, type NoteTemplate } from "@/lib/templates";
 import type { PlateEditorHandle } from "@/components/editor/plate-editor";
 
@@ -132,6 +133,7 @@ export function NoteEditorClient({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [isTrashed, setIsTrashed] = useState(Boolean(note?.deletedAt));
   const [shareToken, setShareToken] = useState<string | null>(note?.shareToken ?? null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const restoreFromTrash = async () => {
     if (!noteId) return;
     try {
@@ -338,6 +340,28 @@ export function NoteEditorClient({
         variant: "destructive",
       });
     }
+  };
+
+  // Puts an earlier version back. Pending edits are saved first, and the
+  // PATCH asks the server to keep the text being replaced as a version, so
+  // a restore can itself be undone from the history.
+  const restoreVersion = async (version: { title: string; content: unknown[] }) => {
+    if (!noteId) return;
+    await saveNow();
+    const response = await fetch(`/api/notes/${noteId}?snapshot=1`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: version.title, content: version.content }),
+    });
+    if (!response.ok) {
+      toast({ title: "Couldn't restore that version", variant: "destructive" });
+      return;
+    }
+    setTitle(version.title);
+    setContent(version.content);
+    lastContentJson.current = JSON.stringify(version.content);
+    setEditorVersion((v) => v + 1);
+    toast({ title: "Version restored" });
   };
 
   const toggleFavoriteFromKeyboard = async () => {
@@ -705,6 +729,7 @@ export function NoteEditorClient({
             }}
             isTrashed={isTrashed}
             onExport={() => downloadText(exportFileName(title), plateToMarkdown(content, title))}
+            onShowHistory={() => setHistoryOpen(true)}
             confirmDeleteOpen={confirmDeleteOpen}
             onConfirmDeleteOpenChange={setConfirmDeleteOpen}
           />
@@ -729,6 +754,13 @@ export function NoteEditorClient({
           </Button>
         </div>
       )}
+
+      <VersionHistoryDialog
+        noteId={noteId}
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        onRestore={restoreVersion}
+      />
 
       {/* Voice Note Recorder Modal */}
       {showVoiceRecorder && (

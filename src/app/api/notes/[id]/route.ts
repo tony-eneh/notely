@@ -8,6 +8,7 @@ import { parseNoteFields } from "@/lib/note-input";
 import { Prisma } from "@prisma/client";
 import { audioKeyForUser, deleteNoteAudio } from "@/lib/storage";
 import { hardDeleteNotes } from "@/lib/trash";
+import { snapshotBeforeChange } from "@/lib/versions";
 
 // GET /api/notes/[id] - Get a specific note
 export async function GET(
@@ -93,6 +94,21 @@ export async function PATCH(
     const ownedFolderId = await resolveOwnedFolderId(userId, folderId);
     if (ownedFolderId === false) {
       return NextResponse.json({ error: "Collection not found" }, { status: 404 });
+    }
+
+    // Keep the state this save replaces in the version history (throttled;
+    // ?snapshot=1, sent when restoring a version, always keeps it). An empty
+    // note has nothing worth keeping.
+    const contentChanged =
+      content !== undefined && JSON.stringify(content) !== JSON.stringify(existingNote.content);
+    const titleChanged = title !== undefined && title !== existingNote.title;
+    const hasHistory = Boolean(existingNote.plainText?.trim()) || existingNote.title !== "Untitled";
+    if ((contentChanged || titleChanged) && hasHistory) {
+      const force = new URL(request.url).searchParams.get("snapshot") === "1";
+      // Never fail the save because the history write failed.
+      await snapshotBeforeChange(existingNote, force).catch((error) =>
+        console.error("[NOTE_PATCH] version snapshot failed", error)
+      );
     }
 
     // Extract plain text from content for search

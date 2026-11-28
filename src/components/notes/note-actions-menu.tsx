@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, ArchiveRestore, Copy, FileDown, Loader2, MoreHorizontal, Star, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, FileDown, History, Loader2, MoreHorizontal, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,8 @@ interface NoteActionsMenuProps {
   onDuplicated?: (id: string) => void;
   /** Downloads the note as Markdown (done by the editor, which has the content). */
   onExport?: () => void;
+  /** Opens the version history. */
+  onShowHistory?: () => void;
   /** In the Trash: delete means delete forever, after confirmation. */
   isTrashed?: boolean;
   /** Lets keyboard shortcuts open the delete confirmation. */
@@ -67,6 +69,7 @@ export function NoteActionsMenu({
   beforeDuplicate,
   isTrashed = false,
   onExport,
+  onShowHistory,
   confirmDeleteOpen,
   onConfirmDeleteOpenChange,
 }: NoteActionsMenuProps) {
@@ -198,6 +201,12 @@ export function NoteActionsMenu({
             <DropdownMenuItem onClick={onExport} className="gap-2">
               <FileDown className="h-4 w-4" />
               Export as Markdown
+            </DropdownMenuItem>
+          )}
+          {onShowHistory && (
+            <DropdownMenuItem onClick={onShowHistory} className="gap-2">
+              <History className="h-4 w-4" />
+              Version history
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
