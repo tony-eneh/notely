@@ -36,6 +36,8 @@ interface NoteActionsMenuProps {
   beforeDuplicate?: () => Promise<unknown>;
   /** Called with the copy's id; the editor opens it. */
   onDuplicated?: (id: string) => void;
+  /** In the Trash: delete means delete forever, after confirmation. */
+  isTrashed?: boolean;
   /** Lets keyboard shortcuts open the delete confirmation. */
   confirmDeleteOpen?: boolean;
   onConfirmDeleteOpenChange?: (open: boolean) => void;
@@ -61,6 +63,7 @@ export function NoteActionsMenu({
   onDeleted,
   onDuplicated,
   beforeDuplicate,
+  isTrashed = false,
   confirmDeleteOpen,
   onConfirmDeleteOpenChange,
 }: NoteActionsMenuProps) {
@@ -119,14 +122,36 @@ export function NoteActionsMenu({
     }
   };
 
+  // Outside the Trash this only moves the note there, so it needs no
+  // confirmation: the toast's Undo restores it.
   const deleteNote = async () => {
     if (!noteId) return;
     setIsDeleting(true);
     try {
-      const response = await fetch(`/api/notes/${noteId}`, { method: "DELETE" });
+      const response = await fetch(
+        `/api/notes/${noteId}${isTrashed ? "?permanent=1" : ""}`,
+        { method: "DELETE" }
+      );
       if (!response.ok) throw new Error();
       setConfirmOpen(false);
-      toast(`Deleted “${title || "Untitled"}”`);
+      const id = noteId;
+      if (isTrashed) {
+        toast(`Deleted “${title || "Untitled"}” forever`);
+      } else {
+        toast(`Moved “${title || "Untitled"}” to the Trash`, {
+          action: {
+            label: "Undo",
+            onClick: () => {
+              fetch(`/api/notes/${id}/restore`, { method: "POST" })
+                .then((r) => {
+                  if (!r.ok) throw new Error();
+                  toast("Note restored");
+                })
+                .catch(() => toast.error("Couldn't restore the note"));
+            },
+          },
+        });
+      }
       onDeleted();
     } catch {
       toast.error("Couldn't delete the note", { description: "Please try again." });
@@ -168,11 +193,11 @@ export function NoteActionsMenu({
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            onClick={() => setConfirmOpen(true)}
+            onClick={() => (isTrashed ? setConfirmOpen(true) : void deleteNote())}
             className="gap-2 text-destructive focus:text-destructive"
           >
             <Trash2 className="h-4 w-4" />
-            Delete
+            {isTrashed ? "Delete forever" : "Move to Trash"}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -180,7 +205,7 @@ export function NoteActionsMenu({
       <Dialog open={confirmOpen && Boolean(noteId)} onOpenChange={setConfirmOpen}>
         <DialogContent className="sm:max-w-[420px]">
           <DialogHeader>
-            <DialogTitle>Delete this note?</DialogTitle>
+            <DialogTitle>Delete this note forever?</DialogTitle>
             <DialogDescription>
               &ldquo;{title || "Untitled"}&rdquo; will be deleted permanently.
               This can&apos;t be undone.

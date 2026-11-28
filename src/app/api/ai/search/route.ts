@@ -35,6 +35,7 @@ export async function POST(request: Request) {
 
     // Optional scope: one collection, Favorites or the Archive.
     const scope: Prisma.NoteWhereInput = {
+      deletedAt: null,
       isArchived: filter === "archive",
       ...(filter === "favorites" ? { isFavorite: true } : {}),
       ...(typeof folderId === "string" && folderId ? { folderId } : {}),

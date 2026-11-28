@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { extractPlainText } from "@/lib/content";
 import { ensureUser } from "@/lib/user";
+import { purgeExpiredTrash } from "@/lib/trash";
 import { resolveOwnedFolderId } from "@/lib/folders";
 import { normalizeTagNames, userTagsConnectOrCreate } from "@/lib/tags";
 import { parseNoteFields } from "@/lib/note-input";
@@ -24,10 +25,12 @@ export async function GET(request: Request) {
     const sort = searchParams.get("sort");
 
     // Build the where clause
-    const where: Prisma.NoteWhereInput = {
-      userId,
-      isArchived: filter === "archive",
-    };
+    const where: Prisma.NoteWhereInput =
+      filter === "trash"
+        ? { userId, deletedAt: { not: null } }
+        : { userId, deletedAt: null, isArchived: filter === "archive" };
+
+    if (filter === "trash") await purgeExpiredTrash(userId);
 
     if (filter === "favorites") {
       where.isFavorite = true;

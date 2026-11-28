@@ -137,46 +137,15 @@ export function useNotes(options: NotesQuery = {}) {
     return updatedNote;
   };
 
-  // Deletes wait out an undo window before reaching the server.
-  const pendingDeletes = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-
-  const sendDelete = useCallback(
-    async (id: string, keepalive = false) => {
-      pendingDeletes.current.delete(id);
-      const response = await fetch(`/api/notes/${id}`, {
-        method: "DELETE",
-        keepalive,
-      });
-      if (!response.ok) throw new Error("Failed to delete note");
-      router.refresh();
-    },
-    [router]
-  );
-
-  // Leaving the page commits any delete still waiting on its undo window.
-  useEffect(() => {
-    const pending = pendingDeletes.current;
-    const flush = () => {
-      for (const [id, timer] of pending) {
-        clearTimeout(timer);
-        void sendDelete(id, true).catch(() => undefined);
-      }
-    };
-    window.addEventListener("pagehide", flush);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      flush();
-    };
-  }, [sendDelete]);
-
+  // Delete moves a note to the Trash at once, with Undo (restore). In the
+  // Trash itself it means "delete forever", which the UI confirms first.
   const deleteNote = async (id: string) => {
     const index = notes.findIndex((n) => n.id === id);
     const note = notes[index];
     if (!note) return;
+    const permanent = filter === "trash";
 
-    setNotes((prev) => prev.filter((n) => n.id !== id));
-
-    const restore = () =>
+    const restoreInList = () =>
       setNotes((prev) => {
         if (prev.some((n) => n.id === id)) return prev;
         const next = [...prev];
@@ -184,25 +153,71 @@ export function useNotes(options: NotesQuery = {}) {
         return next;
       });
 
-    const timer = setTimeout(() => {
-      sendDelete(id).catch(() => {
-        restore();
-        toast.error("Couldn't delete the note", { description: "Please try again." });
+    setNotes((prev) => prev.filter((n) => n.id !== id));
+    try {
+      const response = await fetch(`/api/notes/${id}${permanent ? "?permanent=1" : ""}`, {
+        method: "DELETE",
       });
-    }, UNDO_WINDOW_MS);
-    pendingDeletes.current.set(id, timer);
+      if (!response.ok) throw new Error();
+      router.refresh();
+    } catch {
+      restoreInList();
+      toast.error("Couldn't delete the note", { description: "Please try again." });
+      return;
+    }
 
-    toast(`Deleted “${note.title || "Untitled"}”`, {
+    if (permanent) {
+      toast(`Deleted “${note.title || "Untitled"}” forever`);
+      return;
+    }
+    toast(`Moved “${note.title || "Untitled"}” to the Trash`, {
       duration: UNDO_WINDOW_MS,
       action: {
         label: "Undo",
-        onClick: () => {
-          clearTimeout(timer);
-          pendingDeletes.current.delete(id);
-          restore();
+        onClick: async () => {
+          restoreInList();
+          const undo = await fetch(`/api/notes/${id}/restore`, { method: "POST" }).catch(
+            () => null
+          );
+          if (!undo?.ok) {
+            setNotes((prev) => prev.filter((n) => n.id !== id));
+            toast.error("Couldn't restore the note");
+          }
+          router.refresh();
         },
       },
     });
+  };
+
+  /** Takes a note out of the Trash (used by the Trash view). */
+  const restoreNote = async (id: string) => {
+    const note = notes.find((n) => n.id === id);
+    setNotes((prev) => prev.filter((n) => n.id !== id));
+    try {
+      const response = await fetch(`/api/notes/${id}/restore`, { method: "POST" });
+      if (!response.ok) throw new Error();
+      router.refresh();
+      toast(`Restored “${note?.title || "Untitled"}”`, {
+        action: { label: "Open", onClick: () => router.push(`/notes/${id}`) },
+      });
+    } catch {
+      if (note) setNotes((prev) => [note, ...prev]);
+      toast.error("Couldn't restore the note");
+    }
+  };
+
+  /** Deletes everything in the Trash for good. */
+  const emptyTrash = async () => {
+    const previous = notes;
+    setNotes([]);
+    try {
+      const response = await fetch("/api/notes/trash", { method: "DELETE" });
+      if (!response.ok) throw new Error();
+      toast("Trash emptied");
+    } catch {
+      setNotes(previous);
+      toast.error("Couldn't empty the Trash");
+    }
   };
 
   // Favorite, archive and move update the list first and roll back if the
@@ -343,5 +358,7 @@ export function useNotes(options: NotesQuery = {}) {
     moveNote,
     duplicateNote,
     togglePin,
+    restoreNote,
+    emptyTrash,
   };
 }

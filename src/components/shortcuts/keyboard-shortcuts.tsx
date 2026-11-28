@@ -23,6 +23,7 @@ const GO_TO: Record<string, string> = {
   a: "/notes",
   f: "/notes?filter=favorites",
   r: "/notes?filter=archive",
+  t: "/notes?filter=trash",
   s: "/settings",
 };
 

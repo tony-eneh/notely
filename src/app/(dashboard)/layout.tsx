@@ -30,12 +30,12 @@ export default async function DashboardLayout({
         children: {
           orderBy: { name: "asc" },
           include: {
-            _count: { select: { notes: { where: { isArchived: false } } } },
+            _count: { select: { notes: { where: { isArchived: false, deletedAt: null } } } },
           },
         },
-        // Archived notes are hidden from the collection view, so they don't
-        // count either.
-        _count: { select: { notes: { where: { isArchived: false } } } },
+        // Archived and trashed notes are hidden from the collection view, so
+        // they don't count either.
+        _count: { select: { notes: { where: { isArchived: false, deletedAt: null } } } },
       },
       orderBy: {
         name: "asc",
@@ -56,7 +56,7 @@ export default async function DashboardLayout({
         id: true,
         name: true,
         color: true,
-        _count: { select: { notes: { where: { isArchived: false } } } },
+        _count: { select: { notes: { where: { isArchived: false, deletedAt: null } } } },
       },
     });
     tags = rows.map(({ _count, ...tag }) => ({ ...tag, count: _count.notes }));

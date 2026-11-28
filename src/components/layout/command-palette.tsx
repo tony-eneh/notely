@@ -16,6 +16,7 @@ import {
   Sparkles,
   Star,
   Sun,
+  Trash2,
   X,
 } from "lucide-react";
 
@@ -240,6 +241,10 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           <CommandItem value="go archive" onSelect={() => go("/notes?filter=archive")}>
             <Archive />
             Archive
+          </CommandItem>
+          <CommandItem value="go trash deleted" onSelect={() => go("/notes?filter=trash")}>
+            <Trash2 />
+            Trash
           </CommandItem>
           <CommandItem value="go settings preferences" onSelect={() => go("/settings")}>
             <Settings />

@@ -7,6 +7,7 @@ import { normalizeTagNames, userTagsConnectOrCreate } from "@/lib/tags";
 import { parseNoteFields } from "@/lib/note-input";
 import { Prisma } from "@prisma/client";
 import { audioKeyForUser, deleteNoteAudio } from "@/lib/storage";
+import { hardDeleteNotes } from "@/lib/trash";
 
 // GET /api/notes/[id] - Get a specific note
 export async function GET(
@@ -165,12 +166,18 @@ export async function DELETE(
       return NextResponse.json({ error: "Note not found" }, { status: 404 });
     }
 
-    await db.note.delete({
-      where: { id },
-    });
-    await deleteNoteAudio(existingNote.audioUrl, userId);
+    // Deleting moves a note to the Trash; ?permanent=1 (Delete forever, or
+    // a note already in the Trash) removes it and its recording for good.
+    const permanent =
+      new URL(request.url).searchParams.get("permanent") === "1" || existingNote.deletedAt !== null;
 
-    return NextResponse.json({ success: true });
+    if (permanent) {
+      await hardDeleteNotes(userId, [existingNote]);
+      return NextResponse.json({ success: true, permanent: true });
+    }
+
+    await db.note.update({ where: { id }, data: { deletedAt: new Date() } });
+    return NextResponse.json({ success: true, trashed: true });
   } catch (error) {
     console.error("[NOTE_DELETE]", error);
     return NextResponse.json(

@@ -38,6 +38,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["G", "A"], label: "Go to All Notes" },
       { keys: ["G", "F"], label: "Go to Favorites" },
       { keys: ["G", "R"], label: "Go to Archive" },
+      { keys: ["G", "T"], label: "Go to Trash" },
       { keys: ["G", "S"], label: "Go to Settings" },
       { keys: ["?"], label: "Show keyboard shortcuts" },
     ],
@@ -51,7 +52,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["S"], label: "Star / unstar" },
       { keys: ["P"], label: "Pin / unpin" },
       { keys: ["E"], label: "Archive / unarchive" },
-      { keys: ["Delete"], label: "Delete (with undo)" },
+      { keys: ["Delete"], label: "Move to Trash (with undo)" },
     ],
   },
   {

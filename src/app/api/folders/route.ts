@@ -18,10 +18,10 @@ export async function GET() {
         children: {
           orderBy: { name: "asc" },
           include: {
-            _count: { select: { notes: { where: { isArchived: false } } } },
+            _count: { select: { notes: { where: { isArchived: false, deletedAt: null } } } },
           },
         },
-        _count: { select: { notes: { where: { isArchived: false } } } },
+        _count: { select: { notes: { where: { isArchived: false, deletedAt: null } } } },
       },
       orderBy: { name: "asc" },
     });

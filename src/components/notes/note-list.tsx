@@ -16,7 +16,7 @@ interface NoteListProps {
   notes: Note[];
   isLoading?: boolean;
   /** What the empty state should say when there is nothing to show. */
-  emptyVariant?: "notes" | "search" | "favorites" | "archive" | "folder" | "tag";
+  emptyVariant?: "notes" | "search" | "favorites" | "archive" | "folder" | "tag" | "trash";
   emptyQuery?: string;
   /** Text search term to highlight on the cards (not for AI search). */
   highlight?: string;
@@ -28,6 +28,7 @@ interface NoteListProps {
   onMove?: (id: string, folderId: string | null) => void;
   onDuplicate?: (id: string) => void;
   onPin?: (id: string, isPinned: boolean) => void;
+  onRestore?: (id: string) => void;
   /** Cards in a grid, or one full-width row per note. */
   view?: "grid" | "list";
 }
@@ -56,6 +57,11 @@ const EMPTY_STATES: Record<
     body: "Notes you archive are kept here, out of the way but never deleted.",
     cta: false,
   },
+  trash: {
+    title: "The Trash is empty",
+    body: "Deleted notes stay here for 30 days, so you can restore them, then they are removed for good.",
+    cta: false,
+  },
   tag: {
     title: "No notes with this tag",
     body: "Add the tag to a note from the tag field under its title.",
@@ -81,6 +87,7 @@ export function NoteList({
   onMove,
   onDuplicate,
   onPin,
+  onRestore,
   view = "grid",
 }: NoteListProps) {
   const router = useRouter();
@@ -103,6 +110,9 @@ export function NoteList({
           ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
       };
 
+      // A trashed note can only be opened, restored or deleted for good.
+      const editable = Boolean(selectedNote && !selectedNote.deletedAt);
+
       switch (e.key) {
         // Arrow keys are left alone so they keep scrolling the page.
         case "j":
@@ -119,19 +129,19 @@ export function NoteList({
           }
           break;
         case "s":
-          if (selectedNote && onFavorite) {
+          if (selectedNote && editable && onFavorite) {
             e.preventDefault();
             onFavorite(selectedNote.id, !selectedNote.isFavorite);
           }
           break;
         case "p":
-          if (selectedNote && onPin) {
+          if (selectedNote && editable && onPin) {
             e.preventDefault();
             onPin(selectedNote.id, !selectedNote.isPinned);
           }
           break;
         case "e":
-          if (selectedNote && onArchive) {
+          if (selectedNote && editable && onArchive) {
             e.preventDefault();
             onArchive(selectedNote.id);
           }
@@ -290,6 +300,7 @@ export function NoteList({
                 onMove={onMove}
                 onDuplicate={onDuplicate}
                 onPin={onPin}
+                onRestore={onRestore}
                 compact={view === "list"}
               />
             </motion.div>

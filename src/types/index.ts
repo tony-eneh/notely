@@ -16,6 +16,8 @@ export interface Note {
   folderId: string | null;
   isFavorite: boolean;
   isPinned?: boolean;
+  /** Set while the note is in the Trash. */
+  deletedAt?: Date | string | null;
   isArchived: boolean;
   createdAt: Date;
   updatedAt: Date;

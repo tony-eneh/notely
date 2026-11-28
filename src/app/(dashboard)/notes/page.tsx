@@ -13,6 +13,7 @@ import {
   Hash,
   LayoutGrid,
   List as ListIcon,
+  Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import { motion } from "motion/react";
@@ -30,6 +31,7 @@ export default function NotesPage() {
   const useAi = searchParams.get("ai") === "true";
   const folderId = searchParams.get("folderId") || undefined;
   const tag = searchParams.get("tag") || undefined;
+  const isTrash = filter === "trash";
 
   // Sort and layout are per-browser preferences, read after mount so the
   // server render and hydration agree.
@@ -63,6 +65,8 @@ export default function NotesPage() {
     moveNote,
     duplicateNote,
     togglePin,
+    restoreNote,
+    emptyTrash,
   } = useNotes({ filter, query, useAi, folderId, tag, sort });
   const { byId: foldersById } = useFolders();
 
@@ -76,6 +80,7 @@ export default function NotesPage() {
     if (folderId) return foldersById.get(folderId)?.name || "Collection";
     if (filter === "favorites") return "Favorites";
     if (filter === "archive") return "Archive";
+    if (filter === "trash") return "Trash";
     if (tag) return `#${tag}`;
     return "All Notes";
   };
@@ -91,6 +96,8 @@ export default function NotesPage() {
     <Star className={iconClass} />
   ) : filter === "archive" ? (
     <Archive className={iconClass} />
+  ) : filter === "trash" ? (
+    <Trash2 className={iconClass} />
   ) : tag ? (
     <Hash className={iconClass} />
   ) : (
@@ -138,16 +145,34 @@ export default function NotesPage() {
             <p className="text-muted-foreground ml-[52px]">
               {isLoading
                 ? "Loading your notes..."
-                : `${notes.length} ${notes.length === 1 ? "note" : "notes"} in your collection`}
+                : isTrash
+                  ? `${notes.length} ${notes.length === 1 ? "note" : "notes"}, deleted for good after 30 days`
+                  : `${notes.length} ${notes.length === 1 ? "note" : "notes"} in your collection`}
             </p>
           )}
         </div>
-        <Button asChild className="btn-shine gap-2 shadow-md shadow-primary/20">
-          <Link href={newNoteHref}>
-            <Plus className="h-4 w-4" />
-            New Note
-          </Link>
-        </Button>
+        {isTrash ? (
+          <Button
+            variant="outline"
+            className="gap-2 text-destructive hover:text-destructive"
+            disabled={notes.length === 0}
+            onClick={() => {
+              if (window.confirm(`Delete all ${notes.length} notes in the Trash for good? This can't be undone.`)) {
+                void emptyTrash();
+              }
+            }}
+          >
+            <Trash2 className="h-4 w-4" />
+            Empty Trash
+          </Button>
+        ) : (
+          <Button asChild className="btn-shine gap-2 shadow-md shadow-primary/20">
+            <Link href={newNoteHref}>
+              <Plus className="h-4 w-4" />
+              New Note
+            </Link>
+          </Button>
+        )}
       </motion.div>
 
       {error && (
@@ -216,7 +241,9 @@ export default function NotesPage() {
                 ? "favorites"
                 : filter === "archive"
                   ? "archive"
-                  : tag
+                  : isTrash
+                    ? "trash"
+                    : tag
                     ? "tag"
                     : "notes"
         }
@@ -225,10 +252,20 @@ export default function NotesPage() {
         newNoteHref={newNoteHref}
         onFavorite={toggleFavorite}
         onArchive={archiveNote}
-        onDelete={deleteNote}
         onMove={moveNote}
         onDuplicate={duplicateNote}
         onPin={togglePin}
+        onRestore={restoreNote}
+        onDelete={
+          isTrash
+            ? (id: string) => {
+                const title = notes.find((n) => n.id === id)?.title || "Untitled";
+                if (window.confirm(`Delete \u201c${title}\u201d for good? This can't be undone.`)) {
+                  void deleteNote(id);
+                }
+              }
+            : deleteNote
+        }
       />
     </div>
   );

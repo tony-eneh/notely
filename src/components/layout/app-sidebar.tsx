@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Feather,
   Hash,
+  Trash2,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -56,6 +57,7 @@ const mainNavItems = [
   { title: "All Notes", href: "/notes", icon: FileText, filter: null },
   { title: "Favorites", href: "/notes?filter=favorites", icon: Star, filter: "favorites" },
   { title: "Archive", href: "/notes?filter=archive", icon: Archive, filter: "archive" },
+  { title: "Trash", href: "/notes?filter=trash", icon: Trash2, filter: "trash" },
 ];
 
 interface AppSidebarProps {

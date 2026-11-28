@@ -127,6 +127,19 @@ export function NoteEditorClient({
   const [isFavorite, setIsFavorite] = useState(note?.isFavorite ?? false);
   const [isArchived, setIsArchived] = useState(note?.isArchived ?? false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isTrashed, setIsTrashed] = useState(Boolean(note?.deletedAt));
+  const restoreFromTrash = async () => {
+    if (!noteId) return;
+    try {
+      const response = await fetch(`/api/notes/${noteId}/restore`, { method: "POST" });
+      if (!response.ok) throw new Error();
+      setIsTrashed(false);
+      countsChanged.current = true;
+      toast({ title: "Note restored" });
+    } catch {
+      toast({ title: "Couldn't restore the note", variant: "destructive" });
+    }
+  };
   // Controlled so Ctrl+Alt+M can open the collection picker.
   const [moveMenuOpen, setMoveMenuOpen] = useState(false);
 
@@ -681,11 +694,31 @@ export function NoteEditorClient({
               countsChanged.current = true;
               router.push(backHref);
             }}
+            isTrashed={isTrashed}
             confirmDeleteOpen={confirmDeleteOpen}
             onConfirmDeleteOpenChange={setConfirmDeleteOpen}
           />
         </div>
       </div>
+
+      {isTrashed && (
+        <div className="flex flex-wrap items-center justify-center gap-3 border-b border-destructive/20 bg-destructive/5 px-4 py-2 text-sm">
+          <span className="text-muted-foreground">
+            This note is in the Trash and will be deleted for good 30 days after it was moved there.
+          </span>
+          <Button size="sm" variant="outline" className="h-7" onClick={restoreFromTrash}>
+            Restore
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 text-destructive hover:text-destructive"
+            onClick={() => setConfirmDeleteOpen(true)}
+          >
+            Delete forever
+          </Button>
+        </div>
+      )}
 
       {/* Voice Note Recorder Modal */}
       {showVoiceRecorder && (

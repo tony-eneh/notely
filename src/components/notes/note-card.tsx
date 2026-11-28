@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
-import { Star, MoreHorizontal, Trash2, Archive, FolderOpen, Copy, Pin, PinOff } from "lucide-react";
+import { Star, MoreHorizontal, Trash2, Archive, FolderOpen, Copy, Pin, PinOff, RotateCcw } from "lucide-react";
 import { MoveToSubmenu } from "@/components/folders/move-to-menu";
 import { Highlight, previewAround } from "./highlight";
 import { NOTE_DRAG_TYPE } from "@/components/folders/folders-context";
@@ -28,6 +28,8 @@ interface NoteCardProps {
   onMove?: (id: string, folderId: string | null) => void;
   onDuplicate?: (id: string) => void;
   onPin?: (id: string, isPinned: boolean) => void;
+  /** Trash view: take the note back out. */
+  onRestore?: (id: string) => void;
   /** List view: a one-line preview. */
   compact?: boolean;
   /** Highlighted by keyboard navigation in the list. */
@@ -44,6 +46,7 @@ export function NoteCard({
   onMove,
   onDuplicate,
   onPin,
+  onRestore,
   compact,
   selected,
   highlight,
@@ -108,6 +111,24 @@ export function NoteCard({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48">
+                    {note.deletedAt ? (
+                      // In the Trash: only restore or delete for good.
+                      <>
+                        <DropdownMenuItem onClick={() => onRestore?.(note.id)} className="gap-2">
+                          <RotateCcw className="h-4 w-4" />
+                          Restore
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => onDelete?.(note.id)}
+                          className="text-destructive focus:text-destructive gap-2"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                          Delete forever
+                        </DropdownMenuItem>
+                      </>
+                    ) : (
+                    <>
                     <DropdownMenuItem
                       onClick={() => onFavorite?.(note.id, !note.isFavorite)}
                       className="gap-2"
@@ -149,8 +170,10 @@ export function NoteCard({
                       className="text-destructive focus:text-destructive gap-2"
                     >
                       <Trash2 className="h-4 w-4" />
-                      Delete
+                      Move to Trash
                     </DropdownMenuItem>
+                    </>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
