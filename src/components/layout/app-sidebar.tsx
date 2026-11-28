@@ -269,7 +269,6 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <UserButton
-              afterSignOutUrl="/"
               appearance={{
                 elements: {
                   avatarBox: "h-9 w-9 ring-2 ring-sidebar-primary/20",

@@ -49,16 +49,20 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <ClerkProvider>
-      <html lang="en" suppressHydrationWarning>
-        <body className={`${playfair.variable} ${dmSans.variable} font-sans antialiased`}>
+    <html lang="en" suppressHydrationWarning>
+      <body className={`${playfair.variable} ${dmSans.variable} font-sans antialiased`}>
+        <ClerkProvider
+          afterSignOutUrl="/"
+          signInFallbackRedirectUrl="/notes"
+          signUpFallbackRedirectUrl="/notes"
+        >
           <TooltipProvider delayDuration={0}>
             {children}
             <Toaster position="bottom-right" richColors />
           </TooltipProvider>
           <ServiceWorkerRegister />
-        </body>
-      </html>
-    </ClerkProvider>
+        </ClerkProvider>
+      </body>
+    </html>
   );
 }
