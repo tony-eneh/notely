@@ -91,7 +91,12 @@ export function audioKeyForUser(audioUrl: string | null | undefined, userId: str
   if (!audioUrl) return null;
   const path = resolveAudioUrl(audioUrl);
   if (!path.startsWith(AUDIO_ROUTE_PREFIX)) return null;
-  const key = decodeURIComponent(path.slice(AUDIO_ROUTE_PREFIX.length));
+  let key: string;
+  try {
+    key = decodeURIComponent(path.slice(AUDIO_ROUTE_PREFIX.length));
+  } catch {
+    return null;
+  }
   return key.startsWith(voiceNotePrefix(userId)) && !key.includes("..") ? key : null;
 }
 

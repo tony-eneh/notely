@@ -570,6 +570,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
           <Input
             value={title}
             onChange={handleTitleChange}
+            maxLength={300}
             onKeyDown={(e) => {
               // Escape from the title leaves the note (it is saved on unmount).
               if (e.key === "Escape") router.push(backHref);

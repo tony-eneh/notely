@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { extractPlainText } from "@/lib/content";
 import { resolveOwnedFolderId } from "@/lib/folders";
 import { normalizeTagNames, userTagsConnectOrCreate } from "@/lib/tags";
+import { parseNoteFields } from "@/lib/note-input";
+import { Prisma } from "@prisma/client";
 import { audioKeyForUser, deleteNoteAudio } from "@/lib/storage";
 
 // GET /api/notes/[id] - Get a specific note
@@ -56,20 +58,7 @@ export async function PATCH(
     }
 
     const { id } = await params;
-    const body = await request.json();
-    const { 
-      title, 
-      content, 
-      folderId, 
-      isFavorite, 
-      isArchived, 
-      summary, 
-      tags,
-      audioUrl,
-      audioSize,
-      audioDuration,
-      transcriptionStatus,
-    } = body;
+    const body = await request.json().catch(() => null);
 
     // Check if note exists and belongs to user
     const existingNote = await db.note.findUnique({
@@ -79,6 +68,24 @@ export async function PATCH(
     if (!existingNote) {
       return NextResponse.json({ error: "Note not found" }, { status: 404 });
     }
+
+    const parsed = parseNoteFields(body, userId, existingNote.audioUrl);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+    const {
+      title,
+      content,
+      folderId,
+      isFavorite,
+      isArchived,
+      summary,
+      tags,
+      audioUrl,
+      audioSize,
+      audioDuration,
+      transcriptionStatus,
+    } = parsed.fields;
 
     const tagNames = normalizeTagNames(tags);
     const ownedFolderId = await resolveOwnedFolderId(userId, folderId);
@@ -93,7 +100,7 @@ export async function PATCH(
       where: { id },
       data: {
         title,
-        content,
+        content: content as Prisma.InputJsonValue | undefined,
         plainText,
         folderId: ownedFolderId,
         isFavorite,

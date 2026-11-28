@@ -6,6 +6,7 @@ import { extractPlainText } from "@/lib/content";
 import { ensureUser } from "@/lib/user";
 import { resolveOwnedFolderId } from "@/lib/folders";
 import { normalizeTagNames, userTagsConnectOrCreate } from "@/lib/tags";
+import { parseNoteFields } from "@/lib/note-input";
 
 // GET /api/notes - Get all notes for the current user
 export async function GET(request: Request) {
@@ -74,17 +75,20 @@ export async function POST(request: Request) {
     // Ensure user exists in database
     await ensureUser(userId);
 
-    const body = await request.json();
-    const { 
-      title, 
-      content, 
-      folderId, 
+    const parsed = parseNoteFields(await request.json().catch(() => null), userId);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+    const {
+      title,
+      content,
+      folderId,
       tags,
       audioUrl,
       audioSize,
       audioDuration,
       transcriptionStatus,
-    } = body;
+    } = parsed.fields;
 
     const tagNames = normalizeTagNames(tags);
     const ownedFolderId = await resolveOwnedFolderId(userId, folderId);
@@ -98,7 +102,7 @@ export async function POST(request: Request) {
     const note = await db.note.create({
       data: {
         title: title || "Untitled",
-        content,
+        content: content as Prisma.InputJsonValue | undefined,
         plainText,
         userId,
         folderId: ownedFolderId ?? null,
