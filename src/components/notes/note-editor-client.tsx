@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import debounce from "lodash.debounce";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +29,7 @@ import { resolveAudioUrl } from "@/lib/audio-url";
 import { VoiceNoteRecorder, AudioPlayer } from "@/components/notes";
 import { useFolders } from "@/components/folders/folders-context";
 import { MoveToMenuItems } from "@/components/folders/move-to-menu";
+import { SaveStatus, useNoteAutosave } from "@/hooks/use-note-autosave";
 
 // Plate's NodeIdPlugin stamps random ids onto nodes, so a server render never
 // matches the client one and React throws away the whole tree on hydration.
@@ -68,9 +68,6 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
   const [content, setContent] = useState<unknown[]>(
     (note?.content as unknown[]) || [{ type: "p", children: [{ text: "" }] }]
   );
-  const [isSaving, setIsSaving] = useState(false);
-  const [hasChanges, setHasChanges] = useState(false);
-  const [noteId, setNoteId] = useState(note?.id);
   const [isSummarizing, setIsSummarizing] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
   const [summary, setSummary] = useState(note?.summary || "");
@@ -87,7 +84,28 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
   // reading navigator/localStorage during render would desync hydration.
   const [isOnline, setIsOnline] = useState(true);
   const [queuedSync, setQueuedSync] = useState(false);
-  const offlineQueuedRef = useRef(false);
+  // Plate reports selection moves through onChange too; only a different
+  // document counts as an edit, or merely clicking into a note would save it
+  // and bump it to the top of the list.
+  const lastContentJson = useRef(JSON.stringify(content));
+
+  const { noteId, status, isDirty, markDirty, saveNow } = useNoteAutosave({
+    initialNoteId: note?.id,
+    draft: {
+      title,
+      content,
+      folderId,
+      audioUrl,
+      audioSize,
+      audioDuration,
+      transcriptionStatus,
+    },
+    onCreated: (id) => {
+      // Swap the URL without a navigation: routing to /notes/[id] would mount
+      // a fresh editor mid-sentence and drop whatever was typed meanwhile.
+      window.history.replaceState(null, "", `/notes/${id}`);
+    },
+  });
 
   useEffect(() => {
     setIsOnline(navigator.onLine);
@@ -108,7 +126,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
     const handleOnline = () => {
       setIsOnline(true);
 
-      if (offlineQueuedRef.current || queuedSync) {
+      if (localStorage.getItem("notely-sync-queued") === "1") {
         setQueuedSync(true);
         toast({
           title: "Back online",
@@ -118,13 +136,9 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
         // Clear queued badge after a short delay; the SW handles actual replay.
         setTimeout(() => {
           setQueuedSync(false);
-          if (typeof window !== "undefined") {
-            localStorage.removeItem("notely-sync-queued");
-          }
+          localStorage.removeItem("notely-sync-queued");
         }, 4000);
       }
-
-      offlineQueuedRef.current = false;
     };
 
     const handleOffline = () => setIsOnline(false);
@@ -136,152 +150,27 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
     };
-  }, [toast, queuedSync]);
+  }, [toast]);
 
-  // Auto-save debounced
-  const debouncedSave = useCallback(
-    debounce(async (id: string | undefined, data: { title: string; content: unknown[] }) => {
-      if (!id) return;
-
-      try {
-        const response = await fetch(`/api/notes/${id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
-        });
-        setHasChanges(false);
-
-        // The service worker parks writes it could not deliver and answers
-        // 202, so a successful fetch does not always mean a saved note.
-        if (response.status === 202 && !offlineQueuedRef.current) {
-          offlineQueuedRef.current = true;
-          setQueuedSync(true);
-          localStorage.setItem("notely-sync-queued", "1");
-          toast({
-            title: "Offline",
-            description: "Changes queued and will sync when you're back online.",
-          });
-        }
-      } catch (error) {
-        if (!navigator.onLine && !offlineQueuedRef.current) {
-          offlineQueuedRef.current = true;
-          setQueuedSync(true);
-          if (typeof window !== "undefined") {
-            localStorage.setItem("notely-sync-queued", "1");
-          }
-          setHasChanges(false);
-          toast({
-            title: "Offline",
-            description: "Changes queued and will sync when you're back online.",
-          });
-        } else {
-          console.error("Auto-save failed:", error);
-        }
-      }
-    }, 1000),
-    [toast]
-  );
-
-  // Track changes and auto-save
+  // The service worker answered 202: the write is parked in its outbox.
   useEffect(() => {
-    if (hasChanges && noteId) {
-      debouncedSave(noteId, { title, content });
+    if (status === "queued") {
+      setQueuedSync(true);
+      localStorage.setItem("notely-sync-queued", "1");
     }
-  }, [title, content, hasChanges, noteId, debouncedSave]);
+  }, [status]);
 
   const handleSave = async () => {
-    setIsSaving(true);
-
-    try {
-      if (isNew && !noteId) {
-        if (!isOnline) {
-          toast({
-            title: "Offline",
-            description: "Go online to create a new note.",
-            variant: "destructive",
-          });
-          return;
-        }
-        // Create new note
-        const response = await fetch("/api/notes", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ 
-            title: title || "Untitled", 
-            content,
-            folderId,
-            audioUrl,
-            audioSize,
-            audioDuration,
-            transcriptionStatus,
-          }),
-        });
-
-        if (!response.ok) throw new Error("Failed to create note");
-
-        const newNote = await response.json();
-        setNoteId(newNote.id);
-        router.replace(`/notes/${newNote.id}`);
-
-        toast({
-          title: "Note created",
-          description: "Your note has been saved.",
-        });
-      } else if (noteId) {
-        // Update existing note
-        const response = await fetch(`/api/notes/${noteId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ 
-            title, 
-            content,
-            audioUrl,
-            audioSize,
-            audioDuration,
-            transcriptionStatus,
-          }),
-        });
-
-        if (!response.ok) throw new Error("Failed to save note");
-
-        if (response.status === 202) {
-          offlineQueuedRef.current = true;
-          setQueuedSync(true);
-          localStorage.setItem("notely-sync-queued", "1");
-          toast({
-            title: "Offline",
-            description: "Changes queued and will sync when you're back online.",
-          });
-        } else {
-          toast({
-            title: "Note saved",
-            description: "Your changes have been saved.",
-          });
-        }
-      }
-
-      setHasChanges(false);
-    } catch {
-      if (!navigator.onLine) {
-        offlineQueuedRef.current = true;
-        setQueuedSync(true);
-        if (typeof window !== "undefined") {
-          localStorage.setItem("notely-sync-queued", "1");
-        }
-        setHasChanges(false);
-        toast({
-          title: "Offline",
-          description: "Changes queued and will sync when you're back online.",
-        });
-      } else {
-        toast({
-          title: "Error",
-          description: "Failed to save note. Please try again.",
-          variant: "destructive",
-        });
-      }
-    } finally {
-      setIsSaving(false);
+    const ok = await saveNow();
+    if (!ok) {
+      const online = navigator.onLine;
+      toast({
+        title: online ? "Couldn't save" : "Offline",
+        description: online
+          ? "Your changes are still here. Please try again."
+          : "Your changes are kept here and will save when you're back online.",
+        variant: online ? "destructive" : "default",
+      });
     }
   };
 
@@ -298,7 +187,9 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
         body: JSON.stringify({ folderId: targetFolderId }),
       });
       if (!response.ok) throw new Error();
-      router.refresh();
+      // Refresh the sidebar counts. Not for a note created on this page: its
+      // URL was swapped by hand, so a refresh would remount the editor.
+      if (!isNew) router.refresh();
       toast({
         title: targetFolderId
           ? `Moved to ${foldersById.get(targetFolderId)?.name ?? "collection"}`
@@ -316,19 +207,22 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setTitle(e.target.value);
-    setHasChanges(true);
+    markDirty();
   };
 
   const handleContentChange = (value: unknown[]) => {
+    const json = JSON.stringify(value);
+    if (json === lastContentJson.current) return;
+    lastContentJson.current = json;
     setContent(value);
-    setHasChanges(true);
+    markDirty();
   };
 
   const handleAiSummarize = async () => {
     if (!noteId) {
       toast({
-        title: "Save first",
-        description: "Please save your note before summarizing.",
+        title: "Nothing to summarize yet",
+        description: "Write something first.",
         variant: "destructive",
       });
       return;
@@ -376,9 +270,13 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
 
     if (!blocks.length) return;
 
-    setContent((prev) => [...prev, ...blocks]);
+    setContent((prev) => {
+      const next = [...prev, ...blocks];
+      lastContentJson.current = JSON.stringify(next);
+      return next;
+    });
     setEditorVersion((v) => v + 1);
-    setHasChanges(true);
+    markDirty();
   };
 
   const handleAiComplete = async () => {
@@ -431,6 +329,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
     setAudioSize(data.audioSize);
     setAudioDuration(data.audioDuration);
     setTranscriptionStatus("completed");
+    markDirty();
     
     // Add transcription to content (remounts the editor so it shows up)
     appendBlocks(data.transcription);
@@ -458,7 +357,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
           </Button>
           {!isOnline && (
             <span className="text-xs text-amber-700 bg-amber-100 border border-amber-200 rounded-full px-2 py-0.5">
-              Offline — changes will sync later
+              Offline, changes will sync later
             </span>
           )}
           {queuedSync && isOnline && (
@@ -466,9 +365,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
               Syncing queued changes…
             </span>
           )}
-          {hasChanges && (
-            <span className="text-xs text-muted-foreground">Unsaved changes</span>
-          )}
+          <SaveIndicator status={status} isDirty={isDirty} onRetry={handleSave} />
         </div>
         <div className="flex items-center gap-2">
           <DropdownMenu>
@@ -527,11 +424,11 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
           </Button>
           <Button 
             onClick={handleSave} 
-            disabled={isSaving}
+            disabled={status === "saving"}
             size="sm"
             className="h-8"
           >
-            {isSaving ? (
+            {status === "saving" ? (
               <>
                 <Loader2 className="mr-2 h-3 w-3 animate-spin" />
                 Saving
@@ -613,4 +510,41 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
       </div>
     </div>
   );
+}
+
+function SaveIndicator({
+  status,
+  isDirty,
+  onRetry,
+}: {
+  status: SaveStatus;
+  isDirty: boolean;
+  onRetry: () => void;
+}) {
+  if (status === "error") {
+    return (
+      <button
+        type="button"
+        onClick={onRetry}
+        className="text-xs text-destructive hover:underline"
+      >
+        Couldn&apos;t save. Retry
+      </button>
+    );
+  }
+  if (status === "offline") {
+    return <span className="text-xs text-amber-700">Not saved yet (offline)</span>;
+  }
+
+  let label: string | null = null;
+  if (status === "saving") label = "Saving…";
+  else if (isDirty) label = "Unsaved changes";
+  else if (status === "queued") label = "Saved offline";
+  else if (status === "saved") label = "Saved";
+
+  return label ? (
+    <span className="text-xs text-muted-foreground" aria-live="polite">
+      {label}
+    </span>
+  ) : null;
 }
