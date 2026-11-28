@@ -49,9 +49,11 @@ const PlateEditor = dynamic(
 interface NoteEditorClientProps {
   note?: Note;
   isNew?: boolean;
+  /** Collection a new note is created in (from /notes/new?folderId=). */
+  folderId?: string;
 }
 
-export function NoteEditorClient({ note, isNew = false }: NoteEditorClientProps) {
+export function NoteEditorClient({ note, isNew = false, folderId }: NoteEditorClientProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [title, setTitle] = useState(note?.title || "");
@@ -199,6 +201,7 @@ export function NoteEditorClient({ note, isNew = false }: NoteEditorClientProps)
           body: JSON.stringify({ 
             title: title || "Untitled", 
             content,
+            folderId,
             audioUrl,
             audioSize,
             audioDuration,

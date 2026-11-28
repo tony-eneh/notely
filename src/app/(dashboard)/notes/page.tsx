@@ -51,6 +51,9 @@ export default function NotesPage() {
   };
 
   const Icon = getIcon();
+  const newNoteHref = folderId
+    ? `/notes/new?folderId=${encodeURIComponent(folderId)}`
+    : "/notes/new";
 
   return (
     <div className="px-6 md:px-10 lg:px-16 py-8 max-w-7xl mx-auto">
@@ -85,7 +88,7 @@ export default function NotesPage() {
           )}
         </div>
         <Button asChild className="btn-shine gap-2 shadow-md shadow-primary/20">
-          <Link href="/notes/new">
+          <Link href={newNoteHref}>
             <Plus className="h-4 w-4" />
             New Note
           </Link>
@@ -122,6 +125,7 @@ export default function NotesPage() {
                   : "notes"
         }
         emptyQuery={query}
+        newNoteHref={newNoteHref}
         onFavorite={toggleFavorite}
         onArchive={archiveNote}
         onDelete={deleteNote}

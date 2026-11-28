@@ -16,6 +16,8 @@ interface NoteListProps {
   /** What the empty state should say when there is nothing to show. */
   emptyVariant?: "notes" | "search" | "favorites" | "archive" | "folder";
   emptyQuery?: string;
+  /** Where the empty state's "New Note" button goes (keeps the collection). */
+  newNoteHref?: string;
   onFavorite?: (id: string, isFavorite: boolean) => void;
   onArchive?: (id: string) => void;
   onDelete?: (id: string) => void;
@@ -57,6 +59,7 @@ export function NoteList({
   isLoading,
   emptyVariant = "notes",
   emptyQuery,
+  newNoteHref = "/notes/new",
   onFavorite,
   onArchive,
   onDelete,
@@ -144,7 +147,7 @@ export function NoteList({
         </p>
         {emptyState.cta && (
           <Button asChild className="btn-shine gap-2 px-6">
-            <Link href="/notes/new">
+            <Link href={newNoteHref}>
               <Plus className="h-4 w-4" />
               {emptyVariant === "folder" ? "New Note" : "Create Your First Note"}
             </Link>

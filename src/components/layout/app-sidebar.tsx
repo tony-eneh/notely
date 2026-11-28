@@ -77,7 +77,12 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
 
   const handleNewNote = () => {
     closeMobile();
-    router.push("/notes/new");
+    // Inside a collection, the new note belongs to that collection.
+    router.push(
+      activeFolderId
+        ? `/notes/new?folderId=${encodeURIComponent(activeFolderId)}`
+        : "/notes/new"
+    );
   };
 
   return (
