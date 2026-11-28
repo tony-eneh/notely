@@ -157,6 +157,7 @@ export default function NotesPage() {
                     : "notes"
         }
         emptyQuery={query}
+        highlight={useAi ? undefined : query}
         newNoteHref={newNoteHref}
         onFavorite={toggleFavorite}
         onArchive={archiveNote}

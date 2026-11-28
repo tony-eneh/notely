@@ -18,6 +18,8 @@ interface NoteListProps {
   /** What the empty state should say when there is nothing to show. */
   emptyVariant?: "notes" | "search" | "favorites" | "archive" | "folder" | "tag";
   emptyQuery?: string;
+  /** Text search term to highlight on the cards (not for AI search). */
+  highlight?: string;
   /** Where the empty state's "New Note" button goes (keeps the collection). */
   newNoteHref?: string;
   onFavorite?: (id: string, isFavorite: boolean) => void;
@@ -67,6 +69,7 @@ export function NoteList({
   isLoading,
   emptyVariant = "notes",
   emptyQuery,
+  highlight,
   newNoteHref = "/notes/new",
   onFavorite,
   onArchive,
@@ -263,6 +266,7 @@ export function NoteList({
               <NoteCard
                 note={note}
                 selected={note.id === selectedNote?.id}
+                highlight={highlight}
                 onFavorite={onFavorite}
                 onArchive={onArchive}
                 onDelete={onDelete}

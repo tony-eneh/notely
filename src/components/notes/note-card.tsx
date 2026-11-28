@@ -4,6 +4,7 @@ import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { Star, MoreHorizontal, Trash2, Archive, FolderOpen } from "lucide-react";
 import { MoveToSubmenu } from "@/components/folders/move-to-menu";
+import { Highlight, previewAround } from "./highlight";
 import { NOTE_DRAG_TYPE } from "@/components/folders/folders-context";
 
 import { cn } from "@/lib/utils";
@@ -27,10 +28,12 @@ interface NoteCardProps {
   onMove?: (id: string, folderId: string | null) => void;
   /** Highlighted by keyboard navigation in the list. */
   selected?: boolean;
+  /** Text search term to mark in the title and preview. */
+  highlight?: string;
 }
 
-export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove, selected }: NoteCardProps) {
-  const preview = note.plainText?.slice(0, 120) || "Start writing...";
+export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove, selected, highlight }: NoteCardProps) {
+  const preview = note.plainText ? previewAround(note.plainText, highlight) : "Start writing...";
 
   return (
     // The list animates cards in and out; a second animation here only
@@ -68,7 +71,7 @@ export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove, select
                   </span>
                 </div>
                 <h3 className="font-display text-lg font-semibold line-clamp-1 text-foreground group-hover:text-primary transition-colors duration-200">
-                  {note.title || "Untitled"}
+                  <Highlight text={note.title || "Untitled"} query={highlight} />
                 </h3>
               </div>
               <div onClick={(e) => e.preventDefault()}>
@@ -122,7 +125,7 @@ export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove, select
           </CardHeader>
           <CardContent className="px-5 pb-5">
             <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed mb-4">
-              {preview}
+              <Highlight text={preview} query={highlight} />
             </p>
             <div className="flex items-center gap-2 flex-wrap">
               {note.folder && (
