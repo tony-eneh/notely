@@ -4,6 +4,8 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Maximize2,
+  Minimize2,
   Save,
   Loader2,
   Mic,
@@ -30,6 +32,7 @@ import { lastListUrl } from "@/lib/last-list";
 import { extractPlainText, summarySourceHash } from "@/lib/content";
 import { VoiceNoteRecorder, AudioPlayer } from "@/components/notes";
 import { useFolders } from "@/components/folders/folders-context";
+import { useSidebar } from "@/components/ui/sidebar";
 import { MoveToMenuItems } from "@/components/folders/move-to-menu";
 import { SaveStatus, useNoteAutosave } from "@/hooks/use-note-autosave";
 import { NoteActionsMenu } from "./note-actions-menu";
@@ -121,6 +124,41 @@ export function NoteEditorClient({
   const [isArchived, setIsArchived] = useState(note?.isArchived ?? false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
+  // Focus mode hides the sidebar and the app header. The sidebar's previous
+  // state is restored on the way out (and if the editor unmounts mid-focus).
+  const { open: sidebarOpen, setOpen: setSidebarOpen } = useSidebar();
+  const [focusMode, setFocusMode] = useState(false);
+  const sidebarWasOpen = useRef(sidebarOpen);
+  const toggleFocusMode = () => {
+    if (!focusMode) sidebarWasOpen.current = sidebarOpen;
+    setSidebarOpen(focusMode ? sidebarWasOpen.current : false);
+    setFocusMode(!focusMode);
+  };
+  useEffect(() => {
+    if (!focusMode) return;
+    const root = document.documentElement;
+    root.dataset.focusMode = "";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector('[role="dialog"]')) {
+        setFocusMode(false);
+        setSidebarOpen(sidebarWasOpen.current);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      delete root.dataset.focusMode;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [focusMode, setSidebarOpen]);
+  useEffect(() => {
+    const restore = sidebarWasOpen;
+    return () => {
+      if (document.documentElement.dataset.focusMode !== undefined) {
+        setSidebarOpen(restore.current);
+      }
+    };
+  }, [setSidebarOpen]);
+
   const plainText = useMemo(() => extractPlainText(content), [content]);
   const wordCount = useMemo(() => plainText.split(/\s+/).filter(Boolean).length, [plainText]);
 
@@ -155,6 +193,7 @@ export function NoteEditorClient({
   const shortcutHandlers = useRef({
     complete: () => {},
     voice: () => {},
+    focus: () => {},
   });
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -166,6 +205,9 @@ export function NoteEditorClient({
       } else if (key === "v" && e.altKey) {
         e.preventDefault();
         shortcutHandlers.current.voice();
+      } else if (key === "f" && e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        shortcutHandlers.current.focus();
       }
     };
     document.addEventListener("keydown", onKeyDown);
@@ -432,6 +474,7 @@ export function NoteEditorClient({
     shortcutHandlers.current = {
       complete: handleAiComplete,
       voice: openVoiceRecorder,
+      focus: toggleFocusMode,
     };
   });
 
@@ -561,6 +604,17 @@ export function NoteEditorClient({
                 Save
               </>
             )}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground"
+            onClick={toggleFocusMode}
+            aria-pressed={focusMode}
+            aria-label={focusMode ? "Exit focus mode" : "Focus mode"}
+            title={focusMode ? "Exit focus mode (Esc)" : "Focus mode (Ctrl+Shift+F)"}
+          >
+            {focusMode ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           </Button>
           <NoteActionsMenu
             noteId={noteId}
