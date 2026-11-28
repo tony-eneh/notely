@@ -13,10 +13,11 @@ export interface NotesQuery {
   query?: string;
   useAi?: boolean;
   folderId?: string;
+  tag?: string;
 }
 
 export function useNotes(options: NotesQuery = {}) {
-  const { filter, query, useAi = false, folderId } = options;
+  const { filter, query, useAi = false, folderId, tag } = options;
   const router = useRouter();
 
   const [notes, setNotes] = useState<Note[]>([]);
@@ -64,6 +65,7 @@ export function useNotes(options: NotesQuery = {}) {
       if (params.filter) search.set("filter", params.filter);
       if (params.query) search.set("q", params.query);
       if (params.folderId) search.set("folderId", params.folderId);
+      if (params.tag) search.set("tag", params.tag);
 
       const response = await fetch(`/api/notes?${search}`);
       if (!response.ok) throw new Error("Failed to fetch notes");
@@ -82,15 +84,15 @@ export function useNotes(options: NotesQuery = {}) {
   // Depends on primitives, not the options object, so a fresh literal from the
   // caller does not retrigger the fetch on every render.
   useEffect(() => {
-    fetchNotes({ filter, query, useAi, folderId });
-  }, [filter, query, useAi, folderId, fetchNotes]);
+    fetchNotes({ filter, query, useAi, folderId, tag });
+  }, [filter, query, useAi, folderId, tag, fetchNotes]);
 
   // Something outside this hook (a drop on the sidebar) changed notes.
   useEffect(() => {
-    const refetch = () => fetchNotes({ filter, query, useAi, folderId });
+    const refetch = () => fetchNotes({ filter, query, useAi, folderId, tag });
     window.addEventListener(NOTES_CHANGED_EVENT, refetch);
     return () => window.removeEventListener(NOTES_CHANGED_EVENT, refetch);
-  }, [filter, query, useAi, folderId, fetchNotes]);
+  }, [filter, query, useAi, folderId, tag, fetchNotes]);
 
   const createNote = async (data: Partial<Note>) => {
     const response = await fetch("/api/notes", {

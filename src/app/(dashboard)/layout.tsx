@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar, Header } from "@/components/layout";
 import { db } from "@/lib/db";
-import { FoldersProvider } from "@/components/folders/folders-context";
+import { FoldersProvider, type TagSummary } from "@/components/folders/folders-context";
 import { KeyboardShortcuts } from "@/components/shortcuts/keyboard-shortcuts";
 
 export default async function DashboardLayout({
@@ -46,8 +46,26 @@ export default async function DashboardLayout({
     console.log("Database not connected yet");
   }
 
+  // The user's tags for the sidebar and the editor's tag autocomplete.
+  let tags: TagSummary[] = [];
+  try {
+    const rows = await db.tag.findMany({
+      where: { userId },
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        color: true,
+        _count: { select: { notes: { where: { isArchived: false } } } },
+      },
+    });
+    tags = rows.map(({ _count, ...tag }) => ({ ...tag, count: _count.notes }));
+  } catch {
+    // Same as above: render without tags rather than fail the page.
+  }
+
   return (
-    <FoldersProvider folders={folders}>
+    <FoldersProvider folders={folders} tags={tags}>
       <SidebarProvider>
         <AppSidebar folders={folders} />
         <SidebarInset>

@@ -16,7 +16,7 @@ interface NoteListProps {
   notes: Note[];
   isLoading?: boolean;
   /** What the empty state should say when there is nothing to show. */
-  emptyVariant?: "notes" | "search" | "favorites" | "archive" | "folder";
+  emptyVariant?: "notes" | "search" | "favorites" | "archive" | "folder" | "tag";
   emptyQuery?: string;
   /** Where the empty state's "New Note" button goes (keeps the collection). */
   newNoteHref?: string;
@@ -49,6 +49,11 @@ const EMPTY_STATES: Record<
     title: "Archive is empty",
     body: "Notes you archive are kept here, out of the way but never deleted.",
     cta: false,
+  },
+  tag: {
+    title: "No notes with this tag",
+    body: "Add the tag to a note from the tag field under its title.",
+    cta: true,
   },
   folder: {
     title: "This collection is empty",

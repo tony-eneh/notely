@@ -20,6 +20,7 @@ export async function GET(request: Request) {
     const folderId = searchParams.get("folderId");
     const filter = searchParams.get("filter");
     const query = searchParams.get("q");
+    const tag = searchParams.get("tag");
 
     // Build the where clause
     const where: Prisma.NoteWhereInput = {
@@ -34,6 +35,10 @@ export async function GET(request: Request) {
 
     if (folderId) {
       where.folderId = folderId;
+    }
+
+    if (tag) {
+      where.tags = { some: { userId, name: tag } };
     }
 
     if (query) {

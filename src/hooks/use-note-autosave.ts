@@ -11,6 +11,8 @@ export interface NoteDraft {
   audioSize?: number;
   audioDuration?: number;
   transcriptionStatus: string;
+  /** Sent only when the note is created; later tag edits PATCH on their own. */
+  tags?: string[];
 }
 
 export type SaveStatus =
@@ -85,8 +87,12 @@ export function useNoteAutosave({ initialNoteId, draft, onCreated }: UseNoteAuto
       return true;
     }
 
+    // Tags are replaced wholesale on PATCH, so leave them out of routine
+    // saves (the editor PATCHes them itself when they change).
+    const { tags, ...rest } = current;
     const body = JSON.stringify({
-      ...current,
+      ...rest,
+      ...(id ? {} : { tags }),
       title: current.title || "Untitled",
       audioUrl: current.audioUrl || null,
     });

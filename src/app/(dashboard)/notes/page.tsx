@@ -10,6 +10,7 @@ import {
   Search,
   Sparkles,
   FolderClosed,
+  Hash,
 } from "lucide-react";
 import Link from "next/link";
 import { motion } from "motion/react";
@@ -26,6 +27,7 @@ export default function NotesPage() {
   const query = searchParams.get("q") || undefined;
   const useAi = searchParams.get("ai") === "true";
   const folderId = searchParams.get("folderId") || undefined;
+  const tag = searchParams.get("tag") || undefined;
 
   const {
     notes,
@@ -36,7 +38,7 @@ export default function NotesPage() {
     archiveNote,
     deleteNote,
     moveNote,
-  } = useNotes({ filter, query, useAi, folderId });
+  } = useNotes({ filter, query, useAi, folderId, tag });
   const { byId: foldersById } = useFolders();
 
   const listUrl = `/notes${searchParams.size ? `?${searchParams}` : ""}`;
@@ -49,21 +51,31 @@ export default function NotesPage() {
     if (folderId) return foldersById.get(folderId)?.name || "Collection";
     if (filter === "favorites") return "Favorites";
     if (filter === "archive") return "Archive";
+    if (tag) return `#${tag}`;
     return "All Notes";
   };
 
-  const getIcon = () => {
-    if (query) return Search;
-    if (folderId) return FolderClosed;
-    if (filter === "favorites") return Star;
-    if (filter === "archive") return Archive;
-    return FileText;
-  };
-
-  const Icon = getIcon();
-  const newNoteHref = folderId
-    ? `/notes/new?folderId=${encodeURIComponent(folderId)}`
-    : "/notes/new";
+  // An element, not a component picked during render (which the React
+  // Compiler rejects because it would remount on every render).
+  const iconClass = "h-5 w-5 text-primary";
+  const icon = query ? (
+    <Search className={iconClass} />
+  ) : folderId ? (
+    <FolderClosed className={iconClass} />
+  ) : filter === "favorites" ? (
+    <Star className={iconClass} />
+  ) : filter === "archive" ? (
+    <Archive className={iconClass} />
+  ) : tag ? (
+    <Hash className={iconClass} />
+  ) : (
+    <FileText className={iconClass} />
+  );
+  // A new note started from a collection or tag view lands in it.
+  const newNoteParams = new URLSearchParams();
+  if (folderId) newNoteParams.set("folderId", folderId);
+  if (tag) newNoteParams.set("tag", tag);
+  const newNoteHref = `/notes/new${newNoteParams.size ? `?${newNoteParams}` : ""}`;
 
   return (
     <div className="px-6 md:px-10 lg:px-16 py-8 max-w-7xl mx-auto">
@@ -77,7 +89,7 @@ export default function NotesPage() {
         <div>
           <div className="flex items-center gap-3 mb-2">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/20">
-              <Icon className="h-5 w-5 text-primary" />
+              {icon}
             </div>
             <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
               {getTitle()}
@@ -140,7 +152,9 @@ export default function NotesPage() {
                 ? "favorites"
                 : filter === "archive"
                   ? "archive"
-                  : "notes"
+                  : tag
+                    ? "tag"
+                    : "notes"
         }
         emptyQuery={query}
         newNoteHref={newNoteHref}

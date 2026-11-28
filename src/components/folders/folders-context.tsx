@@ -10,7 +10,17 @@ export interface FlatFolder {
   depth: number;
 }
 
+export interface TagSummary {
+  id: string;
+  name: string;
+  color: string;
+  /** Unarchived notes with this tag. */
+  count: number;
+}
+
 interface FoldersContextValue {
+  /** The user's tags, by name. */
+  tags: TagSummary[];
   /** Top-level folders with their children, as the sidebar renders them. */
   folders: Folder[];
   /** Every folder in display order, for pickers like "Move to". */
@@ -19,6 +29,7 @@ interface FoldersContextValue {
 }
 
 const FoldersContext = createContext<FoldersContextValue>({
+  tags: [],
   folders: [],
   flat: [],
   byId: new Map(),
@@ -37,17 +48,21 @@ function flatten(folders: Folder[], depth = 0, out: FlatFolder[] = []): FlatFold
  * sidebar, note cards and editor all read one list. `router.refresh()`
  * reloads it after a change.
  */
+const NO_TAGS: TagSummary[] = [];
+
 export function FoldersProvider({
   folders,
+  tags = NO_TAGS,
   children,
 }: {
   folders: Folder[];
+  tags?: TagSummary[];
   children: React.ReactNode;
 }) {
   const value = useMemo(() => {
     const flat = flatten(folders);
-    return { folders, flat, byId: new Map(flat.map((f) => [f.id, f])) };
-  }, [folders]);
+    return { tags, folders, flat, byId: new Map(flat.map((f) => [f.id, f])) };
+  }, [folders, tags]);
 
   return <FoldersContext.Provider value={value}>{children}</FoldersContext.Provider>;
 }

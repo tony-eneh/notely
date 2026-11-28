@@ -13,6 +13,7 @@ import {
   Archive,
   ChevronRight,
   Feather,
+  Hash,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -38,6 +39,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { CreateFolderDialog, type FolderDialogTarget } from "./create-folder-dialog";
 import { DeleteFolderDialog } from "./delete-folder-dialog";
 import { FolderItemMenu } from "./folder-item-menu";
+import { useFolders } from "@/components/folders/folders-context";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Folder } from "@/types";
 import { useToast } from "@/hooks/use-toast";
@@ -66,6 +68,8 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
   const { user } = useUser();
   const activeFilter = searchParams.get("filter");
   const activeFolderId = searchParams.get("folderId");
+  const activeTag = searchParams.get("tag");
+  const { tags } = useFolders();
    const { isMobile, setOpenMobile } = useSidebar();
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
   const [createFolderOpen, setCreateFolderOpen] = useState(false);
@@ -217,6 +221,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                   const isActive =
                     pathname === "/notes" &&
                     !activeFolderId &&
+                    !activeTag &&
                     activeFilter === item.filter;
                   return (
                     <SidebarMenuItem
@@ -376,6 +381,40 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
+          {tags.length > 0 && (
+            <>
+              <div className="my-4 mx-3 h-px bg-sidebar-border" />
+              <SidebarGroup>
+                <SidebarGroupLabel className="px-3 text-[11px] uppercase tracking-widest text-sidebar-foreground/50 font-medium">
+                  Tags
+                </SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {tags.map((t) => (
+                      <SidebarMenuItem key={t.id}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={pathname === "/notes" && activeTag === t.name}
+                          className="px-3 py-1.5"
+                        >
+                          <Link
+                            href={`/notes?tag=${encodeURIComponent(t.name)}`}
+                            onClick={closeMobile}
+                          >
+                            <Hash className="h-3.5 w-3.5 shrink-0 text-sidebar-foreground/50" />
+                            <span className="flex-1 truncate text-sidebar-foreground/80">{t.name}</span>
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-sidebar-accent text-sidebar-foreground/50">
+                              {t.count}
+                            </span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            </>
+          )}
         </ScrollArea>
       </SidebarContent>
 

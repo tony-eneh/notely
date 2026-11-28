@@ -33,6 +33,7 @@ import { useFolders } from "@/components/folders/folders-context";
 import { MoveToMenuItems } from "@/components/folders/move-to-menu";
 import { SaveStatus, useNoteAutosave } from "@/hooks/use-note-autosave";
 import { NoteActionsMenu } from "./note-actions-menu";
+import { TagInput } from "./tag-input";
 import type { PlateEditorHandle } from "@/components/editor/plate-editor";
 
 // Plate's NodeIdPlugin stamps random ids onto nodes, so a server render never
@@ -58,9 +59,16 @@ interface NoteEditorClientProps {
   isNew?: boolean;
   /** Collection a new note is created in (from /notes/new?folderId=). */
   folderId?: string;
+  /** Tags a new note starts with (from /notes/new?tag=). */
+  initialTags?: string[];
 }
 
-export function NoteEditorClient({ note, isNew = false, folderId: initialFolderId }: NoteEditorClientProps) {
+export function NoteEditorClient({
+  note,
+  isNew = false,
+  folderId: initialFolderId,
+  initialTags,
+}: NoteEditorClientProps) {
   const router = useRouter();
   const { toast } = useToast();
   const { byId: foldersById } = useFolders();
@@ -106,6 +114,9 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
     };
   }, [router]);
 
+  const [tags, setTags] = useState<string[]>(
+    note?.tags?.map((t) => t.name) ?? initialTags ?? []
+  );
   const [isFavorite, setIsFavorite] = useState(note?.isFavorite ?? false);
   const [isArchived, setIsArchived] = useState(note?.isArchived ?? false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -120,6 +131,7 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
       audioSize,
       audioDuration,
       transcriptionStatus,
+      tags,
     },
     onCreated: (id) => {
       countsChanged.current = true;
@@ -246,6 +258,32 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
       setFolderId(previous);
       toast({
         title: "Couldn't move the note",
+        description: "Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleTagsChange = async (next: string[]) => {
+    const previous = tags;
+    setTags(next);
+    // Not created yet: the tags go with the create.
+    if (!noteId) return;
+
+    try {
+      const response = await fetch(`/api/notes/${noteId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tags: next }),
+      });
+      if (!response.ok) throw new Error();
+      // New tags and counts show up in the sidebar.
+      if (isNew) countsChanged.current = true;
+      else router.refresh();
+    } catch {
+      setTags(previous);
+      toast({
+        title: "Couldn't update tags",
         description: "Please try again.",
         variant: "destructive",
       });
@@ -583,6 +621,8 @@ export function NoteEditorClient({ note, isNew = false, folderId: initialFolderI
             placeholder="Untitled"
             className="text-3xl md:text-[2.5em] font-bold border-none shadow-none px-0 mb-2 focus-visible:ring-0 placeholder:text-muted-foreground/30 bg-transparent h-auto py-1 leading-tight"
           />
+
+          <TagInput value={tags} onChange={handleTagsChange} />
 
           {/* Summary (if exists) */}
           {summary && (

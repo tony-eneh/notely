@@ -140,6 +140,7 @@ export function NoteCard({ note, onFavorite, onArchive, onDelete, onMove, select
               )}
               {note.tags?.slice(0, 2).map((tag) => (
                 <Badge
+                  title={`#${tag.name}`}
                   key={tag.id}
                   variant="outline"
                   className="text-[10px] font-medium px-2 py-0.5"
