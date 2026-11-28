@@ -22,6 +22,20 @@ import {
 } from "@udecode/plate-list/react";
 import { AutoformatPlugin } from "@udecode/plate-autoformat/react";
 import { ImagePlugin } from "@udecode/plate-media/react";
+import {
+  TablePlugin,
+  TableRowPlugin,
+  TableCellPlugin,
+  TableCellHeaderPlugin,
+} from "@udecode/plate-table/react";
+import { CalloutPlugin } from "@udecode/plate-callout/react";
+import {
+  TableElement,
+  TableRowElement,
+  TableCellElement,
+  TableCellHeaderElement,
+  CalloutElement,
+} from "./table-components";
 import { uploadImageForEditor } from "@/lib/image-upload";
 import { autoformatRules } from "./autoformat-rules";
 
@@ -94,6 +108,11 @@ export const blockPlugins = [
   HorizontalRulePlugin.configure({
     render: { node: HrElement },
   }),
+  TablePlugin.configure({ render: { node: TableElement } }),
+  TableRowPlugin.configure({ render: { node: TableRowElement } }),
+  TableCellPlugin.configure({ render: { node: TableCellElement } }),
+  TableCellHeaderPlugin.configure({ render: { node: TableCellHeaderElement } }),
+  CalloutPlugin.configure({ render: { node: CalloutElement } }),
   // Pasted or dropped images are uploaded to R2 rather than stored inline.
   ImagePlugin.configure({
     options: { uploadImage: uploadImageForEditor },

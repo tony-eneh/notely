@@ -9,10 +9,12 @@ export function extractPlainText(content: unknown): string {
   const extractText = (node: unknown): string => {
     if (!node || typeof node !== "object") return "";
 
-    const record = node as { text?: unknown; children?: unknown };
+    const record = node as { type?: unknown; text?: unknown; children?: unknown };
     if (typeof record.text === "string") return record.text;
     if (Array.isArray(record.children)) {
-      return record.children.map(extractText).join("");
+      // Table cells and rows would otherwise run together into one word.
+      const separator = record.type === "table" ? "\n" : record.type === "tr" ? " " : "";
+      return record.children.map(extractText).join(separator);
     }
     return "";
   };

@@ -80,6 +80,26 @@ describe("images", () => {
   });
 });
 
+describe("tables and callouts", () => {
+  it("writes a GFM table with the first row as header", () => {
+    const cell = (text: string) => ({ type: "td", children: [{ type: "p", children: [{ text }] }] });
+    const table = {
+      type: "table",
+      children: [
+        { type: "tr", children: [cell("Name"), cell("Qty")] },
+        { type: "tr", children: [cell("Apples"), cell("3 | 4")] },
+      ],
+    };
+    expect(plateToMarkdown([table])).toBe("| Name | Qty |\n| --- | --- |\n| Apples | 3 \\| 4 |\n");
+  });
+
+  it("writes a callout as a quote with its emoji", () => {
+    expect(plateToMarkdown([{ type: "callout", icon: "!", children: [{ text: "Heads up" }] }])).toBe(
+      "> ! Heads up\n"
+    );
+  });
+});
+
 describe("parseInline", () => {
   it("wraps inline links in text nodes", () => {
     const nodes = parseInline("[x](https://a)");

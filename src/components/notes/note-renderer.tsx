@@ -83,6 +83,27 @@ function renderNode(node: unknown, key: number): React.ReactNode {
         </p>
       );
     }
+    case "table":
+      return (
+        <div key={key} className="my-4 overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <tbody>{children}</tbody>
+          </table>
+        </div>
+      );
+    case "tr":
+      return <tr key={key}>{children}</tr>;
+    case "td":
+      return <td key={key} className="border border-border px-2 py-1.5 align-top">{children}</td>;
+    case "th":
+      return <th key={key} className="border border-border bg-muted/50 px-2 py-1.5 text-left font-semibold">{children}</th>;
+    case "callout":
+      return (
+        <div key={key} className="my-3 flex gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
+          <span aria-hidden="true">{(el as { icon?: string }).icon || "\ud83d\udca1"}</span>
+          <div className="min-w-0 flex-1">{children}</div>
+        </div>
+      );
     case "ul":
       return <ul key={key} className="my-2 list-disc pl-6">{children}</ul>;
     case "ol":

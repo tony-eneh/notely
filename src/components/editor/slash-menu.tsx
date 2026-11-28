@@ -12,6 +12,8 @@ import {
   Type,
   ListChecks,
   ImageIcon,
+  Table,
+  Lightbulb,
 } from "lucide-react";
 import { useEditorRef } from "@udecode/plate/react";
 
@@ -86,6 +88,20 @@ export const slashMenuItems: SlashMenuItem[] = [
     description: "Track tasks with checkboxes",
     icon: <ListChecks className="h-4 w-4" />,
     type: "action_item",
+  },
+  {
+    key: "table",
+    label: "Table",
+    description: "A 3 by 3 grid (add rows and columns from its bar)",
+    icon: <Table className="h-4 w-4" />,
+    type: "table",
+  },
+  {
+    key: "callout",
+    label: "Callout",
+    description: "Make a note stand out",
+    icon: <Lightbulb className="h-4 w-4" />,
+    type: "callout",
   },
   {
     key: "img",

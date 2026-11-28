@@ -11,7 +11,14 @@ type Leaf = {
   strikethrough?: boolean;
   code?: boolean;
 };
-type Element = { type: string; children: Node[]; url?: string; checked?: boolean; alt?: string };
+type Element = {
+  type: string;
+  children: Node[];
+  url?: string;
+  checked?: boolean;
+  alt?: string;
+  icon?: string;
+};
 type Node = Leaf | Element;
 
 const isLeaf = (n: unknown): n is Leaf =>
@@ -94,6 +101,25 @@ function blockToMarkdown(block: Node): string {
       return "---";
     case "img":
       return `![${block.alt ?? ""}](${block.url ?? ""})`;
+    case "callout":
+      return `> ${block.icon || "\ud83d\udca1"} ${inline()}`;
+    case "table": {
+      // GitHub-flavoured Markdown table; the first row is the header.
+      const rows = block.children.filter(isElement).map((row) =>
+        row.children.filter(isElement).map((cell) =>
+          cell.children
+            .map((c) => (isElement(c) ? inlineToMarkdown(c.children) : isLeaf(c) ? leafToMarkdown(c) : ""))
+            .join(" ")
+            .replace(/\|/g, "\\|")
+            .trim()
+        )
+      );
+      if (!rows.length) return "";
+      const width = Math.max(...rows.map((r) => r.length));
+      const line = (cells: string[]) =>
+        `| ${Array.from({ length: width }, (_, i) => cells[i] ?? "").join(" | ")} |`;
+      return [line(rows[0]), line(Array(width).fill("---")), ...rows.slice(1).map(line)].join("\n");
+    }
     case "ul":
     case "ol":
       return listToMarkdown(block, 0).join("\n");
