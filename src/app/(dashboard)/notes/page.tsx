@@ -67,6 +67,10 @@ export default function NotesPage() {
     togglePin,
     restoreNote,
     emptyTrash,
+    hasMore,
+    isLoadingMore,
+    loadMore,
+    total,
   } = useNotes({ filter, query, useAi, folderId, tag, sort });
   const { byId: foldersById } = useFolders();
 
@@ -146,8 +150,8 @@ export default function NotesPage() {
               {isLoading
                 ? "Loading your notes..."
                 : isTrash
-                  ? `${notes.length} ${notes.length === 1 ? "note" : "notes"}, deleted for good after 30 days`
-                  : `${notes.length} ${notes.length === 1 ? "note" : "notes"} in your collection`}
+                  ? `${total} ${total === 1 ? "note" : "notes"}, deleted for good after 30 days`
+                  : `${total} ${total === 1 ? "note" : "notes"} in your collection`}
             </p>
           )}
         </div>
@@ -256,6 +260,9 @@ export default function NotesPage() {
         onDuplicate={duplicateNote}
         onPin={togglePin}
         onRestore={restoreNote}
+        hasMore={hasMore}
+        isLoadingMore={isLoadingMore}
+        onLoadMore={loadMore}
         onDelete={
           isTrash
             ? (id: string) => {

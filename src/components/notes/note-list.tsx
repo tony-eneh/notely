@@ -33,6 +33,10 @@ interface NoteListProps {
   onRestore?: (id: string) => void;
   /** Cards in a grid, or one full-width row per note. */
   view?: "grid" | "list";
+  /** Infinite scroll: more notes exist beyond these. */
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  onLoadMore?: () => void;
 }
 
 const EMPTY_STATES: Record<
@@ -91,7 +95,23 @@ export function NoteList({
   onPin,
   onRestore,
   view = "grid",
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
 }: NoteListProps) {
+  // Loads the next page when the end of the list scrolls into view.
+  const sentinel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !hasMore || !onLoadMore) return;
+    const observer = new IntersectionObserver(
+      (entries) => entries.some((e) => e.isIntersecting) && onLoadMore(),
+      { rootMargin: "400px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, onLoadMore]);
+
   const router = useRouter();
   // Keyboard selection (J/K); -1 until the user starts navigating.
   const [selected, setSelected] = useState(-1);
@@ -345,6 +365,14 @@ export function NoteList({
           ))}
         </AnimatePresence>
       </div>
+
+      {hasMore && (
+        <div ref={sentinel} className="flex justify-center py-6">
+          <Button variant="ghost" size="sm" onClick={onLoadMore} disabled={isLoadingMore}>
+            {isLoadingMore ? "Loading..." : "Load more"}
+          </Button>
+        </div>
+      )}
 
       <AnimatePresence>
         {selectionMode && (

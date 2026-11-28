@@ -7,6 +7,8 @@ import { Note } from "@/types";
 import { NOTES_CHANGED_EVENT } from "@/components/folders/folders-context";
 
 const UNDO_WINDOW_MS = 5000;
+// Notes per page in the list; more load as you scroll.
+const PAGE_SIZE = 60;
 
 export type NoteSort = "updated" | "created" | "title";
 
@@ -37,6 +39,9 @@ export function useNotes(options: NotesQuery = {}) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [aiResponse, setAiResponse] = useState<string | null>(null);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [total, setTotal] = useState<number | null>(null);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
 
   // Guards against out-of-order responses when the query changes fast.
   const requestIdRef = useRef(0);
@@ -70,11 +75,12 @@ export function useNotes(options: NotesQuery = {}) {
 
         if (!isCurrent()) return;
         setNotes(data.notes ?? []);
+        setNextCursor(null);
         setAiResponse(data.aiResponse || null);
         return;
       }
 
-      const search = new URLSearchParams();
+      const search = new URLSearchParams({ limit: String(PAGE_SIZE) });
       if (params.filter) search.set("filter", params.filter);
       if (params.query) search.set("q", params.query);
       if (params.folderId) search.set("folderId", params.folderId);
@@ -87,6 +93,9 @@ export function useNotes(options: NotesQuery = {}) {
       const data = await response.json();
       if (!isCurrent()) return;
       setNotes(data);
+      setNextCursor(response.headers.get("X-Next-Cursor"));
+      const totalHeader = response.headers.get("X-Total-Count");
+      setTotal(totalHeader ? Number(totalHeader) : null);
     } catch (err) {
       if (!isCurrent()) return;
       setError(err instanceof Error ? err.message : "An error occurred");
@@ -107,6 +116,32 @@ export function useNotes(options: NotesQuery = {}) {
     window.addEventListener(NOTES_CHANGED_EVENT, refetch);
     return () => window.removeEventListener(NOTES_CHANGED_EVENT, refetch);
   }, [filter, query, useAi, folderId, tag, sort, fetchNotes]);
+
+  /** Appends the next page of the current list. */
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || isLoadingMore) return;
+    const requestId = requestIdRef.current;
+    setIsLoadingMore(true);
+    try {
+      const search = new URLSearchParams({ limit: String(PAGE_SIZE), cursor: nextCursor });
+      if (filter) search.set("filter", filter);
+      if (query) search.set("q", query);
+      if (folderId) search.set("folderId", folderId);
+      if (tag) search.set("tag", tag);
+      if (sort !== "updated") search.set("sort", sort);
+      const response = await fetch(`/api/notes?${search}`);
+      if (!response.ok) throw new Error();
+      const page: Note[] = await response.json();
+      // The list was reloaded meanwhile: this page belongs to the old one.
+      if (requestId !== requestIdRef.current) return;
+      setNotes((prev) => [...prev, ...page.filter((n) => !prev.some((p) => p.id === n.id))]);
+      setNextCursor(response.headers.get("X-Next-Cursor"));
+    } catch {
+      toast.error("Couldn't load more notes");
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [nextCursor, isLoadingMore, filter, query, folderId, tag, sort]);
 
   const createNote = async (data: Partial<Note>) => {
     const response = await fetch("/api/notes", {
@@ -360,5 +395,10 @@ export function useNotes(options: NotesQuery = {}) {
     togglePin,
     restoreNote,
     emptyTrash,
+    hasMore: nextCursor !== null,
+    /** All matching notes, loaded or not (falls back to the loaded count). */
+    total: total ?? notes.length,
+    isLoadingMore,
+    loadMore,
   };
 }

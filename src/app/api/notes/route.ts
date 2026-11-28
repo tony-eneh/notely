@@ -53,8 +53,17 @@ export async function GET(request: Request) {
       ];
     }
 
-    const notes = await db.note.findMany({
+    // Optional paging (the list view uses it; other callers get everything):
+    // ?limit=N returns at most N notes and, when there are more, the id to
+    // continue from in the X-Next-Cursor header (?cursor=<id>).
+    const limitParam = Number(searchParams.get("limit"));
+    const limit = Number.isInteger(limitParam) && limitParam > 0 ? Math.min(limitParam, 200) : undefined;
+    const cursor = searchParams.get("cursor");
+
+    const rows = await db.note.findMany({
       where,
+      ...(limit ? { take: limit + 1 } : {}),
+      ...(limit && cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       // The list only shows a text preview, and the rich-text JSON is the
       // bulk of every row. The editor loads a note's content on its own page.
       omit: { content: true },
@@ -70,10 +79,20 @@ export async function GET(request: Request) {
           : sort === "title"
             ? { title: "asc" }
             : { updatedAt: "desc" },
+        // A unique tiebreaker keeps pages stable.
+        { id: "asc" },
       ],
     });
 
-    return NextResponse.json(notes);
+    const hasMore = limit !== undefined && rows.length > limit;
+    const notes = hasMore ? rows.slice(0, limit) : rows;
+    const headers: Record<string, string> = {};
+    if (hasMore) {
+      headers["X-Next-Cursor"] = notes[notes.length - 1].id;
+      // The page header shows the full count, not just the first page.
+      if (!cursor) headers["X-Total-Count"] = String(await db.note.count({ where }));
+    }
+    return NextResponse.json(notes, { headers });
   } catch (error) {
     console.error("[NOTES_GET]", error);
     return NextResponse.json(
