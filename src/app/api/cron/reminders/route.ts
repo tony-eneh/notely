@@ -5,8 +5,8 @@ import { pushToUser } from "@/lib/push";
 export const maxDuration = 60;
 
 // GET /api/cron/reminders - Sends a push notification for every reminder
-// that has come due, then marks it delivered. Meant for a scheduler
-// (Vercel Cron, QStash...) calling it every few minutes with
+// that has come due, then marks it delivered. Vercel Cron calls it daily
+// (vercel.json; a more frequent scheduler would make pushes timelier) with
 // Authorization: Bearer <CRON_SECRET>. Vercel Cron sends that header itself
 // when CRON_SECRET is set in the project.
 export async function GET(request: Request) {
