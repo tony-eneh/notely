@@ -1,6 +1,11 @@
 "use client";
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- Plate hands render
+   components untyped props (attributes, element, editor...), filtered below
+   before they reach the DOM. */
 import React from "react";
+import { useTodoListElement, useTodoListElementState } from "@udecode/plate-list/react";
+import type { TTodoListItemElement } from "@udecode/plate-list";
 import { cn } from "@/lib/utils";
 
 // Filter out Plate internal props that shouldn't be passed to DOM elements
@@ -146,17 +151,82 @@ export function LiElement(props: ElementProps) {
   );
 }
 
+// Checklist item ("[] " or "/To-do"). The checkbox sits outside the editable
+// text so clicking it toggles the item instead of moving the cursor.
+export function TodoListElement(props: ElementProps & { element: TTodoListItemElement }) {
+  const state = useTodoListElementState({ element: props.element });
+  const { checkboxProps } = useTodoListElement(state);
+  const { attributes, children, className, ...rest } = filterPlateProps(props);
+  return (
+    <div className={cn("flex items-start gap-2 py-1", className)} {...attributes} {...rest}>
+      <span contentEditable={false} className="flex h-[1.6em] select-none items-center">
+        <input
+          type="checkbox"
+          checked={checkboxProps.checked}
+          onChange={(e) => checkboxProps.onCheckedChange(e.target.checked)}
+          aria-label={checkboxProps.checked ? "Mark as not done" : "Mark as done"}
+          className="h-4 w-4 cursor-pointer accent-primary"
+        />
+      </span>
+      <span
+        className={cn(
+          "min-w-0 flex-1",
+          checkboxProps.checked && "text-muted-foreground line-through"
+        )}
+      >
+        {children}
+      </span>
+    </div>
+  );
+}
+
+// Image (a void block): the picture is not editable text, the hidden
+// children keep Slate's selection model happy.
+export function ImageElement(props: ElementProps & { element: { url?: string; alt?: string } }) {
+  const { element } = props;
+  const { attributes, children, className, ...rest } = filterPlateProps(props);
+  return (
+    <div className={cn("my-3", className)} {...attributes} {...rest}>
+      <div contentEditable={false} className="select-none">
+        {/* eslint-disable-next-line @next/next/no-img-element -- private, signed R2 URLs */}
+        <img
+          src={element.url}
+          alt={element.alt ?? ""}
+          loading="lazy"
+          draggable={false}
+          className="max-h-[480px] max-w-full rounded-lg border border-border/60"
+        />
+      </div>
+      {children}
+    </div>
+  );
+}
+
 // Link
 export function LinkElement(props: ElementProps & { element?: { url?: string } }) {
   const { element } = props; // Get element before filtering (it's filtered out by filterPlateProps)
   const { attributes, children, className, ...filteredProps } = filterPlateProps(props);
+  // Links to other notes ([[ ]]) open in this tab; Ctrl/Cmd+click follows
+  // either kind, since a plain click in the editor places the cursor.
+  const internal = element?.url?.startsWith("/notes/");
   return (
-    <a 
-      href={element?.url} 
-      target="_blank" 
-      rel="noopener noreferrer"
-      className={cn("text-primary underline underline-offset-4 hover:text-primary/80", className)} 
-      {...attributes} 
+    <a
+      href={element?.url}
+      target={internal ? undefined : "_blank"}
+      rel={internal ? undefined : "noopener noreferrer"}
+      title={internal ? "Ctrl+click to open the note" : "Ctrl+click to open"}
+      onClick={(e) => {
+        if (internal && (e.ctrlKey || e.metaKey) && element?.url) {
+          e.preventDefault();
+          window.location.assign(element.url);
+        }
+      }}
+      className={cn(
+        "text-primary underline underline-offset-4 hover:text-primary/80",
+        internal && "decoration-dotted",
+        className
+      )}
+      {...attributes}
       {...filteredProps}
     >
       {children}

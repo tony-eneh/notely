@@ -1,5 +1,10 @@
 # AI-Powered Note-Taking App - Implementation Plan
 
+> **Historical.** This is the original plan from January 2026, kept for
+> context. The app has moved on: Postgres is on Neon (not Supabase), it runs
+> Next.js 16 and Clerk 7, and voice notes live in Cloudflare R2. See
+> [AGENTS.md](AGENTS.md) for how the code is organised today.
+
 ## Tech Stack
 
 | Category | Technology | Purpose |

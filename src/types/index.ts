@@ -4,6 +4,7 @@ export interface Note {
   content: unknown;
   plainText: string | null;
   summary: string | null;
+  summarySourceHash?: string | null;
   
   // Voice note fields
   audioUrl: string | null;
@@ -14,6 +15,12 @@ export interface Note {
   userId: string;
   folderId: string | null;
   isFavorite: boolean;
+  isPinned?: boolean;
+  remindAt?: Date | string | null;
+  /** Public read-only link token; null when not shared. */
+  shareToken?: string | null;
+  /** Set while the note is in the Trash. */
+  deletedAt?: Date | string | null;
   isArchived: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -42,6 +49,7 @@ export interface Tag {
   id: string;
   name: string;
   color: string;
+  userId?: string;
   notes?: Note[];
 }
 

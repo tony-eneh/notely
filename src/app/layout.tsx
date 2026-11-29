@@ -4,6 +4,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
+import { ThemeProvider } from "@/components/theme/theme-provider";
 import "./globals.css";
 
 const playfair = Playfair_Display({
@@ -40,7 +41,10 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
-  themeColor: "#d4a866",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#d4a866" },
+    { media: "(prefers-color-scheme: dark)", color: "#16171c" },
+  ],
 };
 
 export default function RootLayout({
@@ -56,10 +60,12 @@ export default function RootLayout({
           signInFallbackRedirectUrl="/notes"
           signUpFallbackRedirectUrl="/notes"
         >
-          <TooltipProvider delayDuration={0}>
-            {children}
-            <Toaster position="bottom-right" richColors />
-          </TooltipProvider>
+          <ThemeProvider>
+            <TooltipProvider delayDuration={0}>
+              {children}
+              <Toaster position="bottom-right" richColors />
+            </TooltipProvider>
+          </ThemeProvider>
           <ServiceWorkerRegister />
         </ClerkProvider>
       </body>

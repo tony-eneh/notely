@@ -14,6 +14,18 @@ export const advancedModel = openai("gpt-4o");
 // Model for embeddings
 export const embeddingModel = openai.embedding("text-embedding-3-small");
 
+/** "Continue writing", shared by the plain and the streaming route. */
+export const CONTINUE_SYSTEM = `You are a helpful writing assistant. Your job is to continue the user's text naturally and coherently.
+
+Rules:
+- Continue the writing in the same style and tone
+- Keep the continuation concise (1-3 sentences)
+- Do not repeat what has already been written
+- Do not add any prefixes such as "Here's a continuation:", just continue the text directly
+- Match the language of the input (if they write in English, continue in English)`;
+
+export const continuePrompt = (text: string) => `Continue this text naturally:\n\n${text}`;
+
 interface UpstreamError {
   statusCode?: number;
   status?: number;

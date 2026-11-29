@@ -4,13 +4,19 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useEditorRef } from "@udecode/plate/react";
 import { cn } from "@/lib/utils";
 import { slashMenuItems, SlashMenuItem } from "./slash-menu";
+import { insertImage } from "@udecode/plate-media";
+import { TablePlugin } from "@udecode/plate-table/react";
+import { CalloutPlugin } from "@udecode/plate-callout/react";
+import { openNextToggles } from "@udecode/plate-toggle/react";
+import { uploadImageFile } from "@/lib/image-upload";
+import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
 
 export function SlashCommandMenu() {
   const editor = useEditorRef();
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [selectedIndexState, setSelectedIndex] = useState(0);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -19,6 +25,9 @@ export function SlashCommandMenu() {
     item.label.toLowerCase().includes(search.toLowerCase()) ||
     item.description.toLowerCase().includes(search.toLowerCase())
   );
+  // Kept within the filtered list as it shrinks (derived, not reset in an
+  // effect, which re-rendered once more on every keystroke).
+  const selectedIndex = Math.min(selectedIndexState, Math.max(0, filteredItems.length - 1));
 
   const executeCommand = useCallback((item: SlashMenuItem) => {
     if (!editor || !editor.selection) return;
@@ -30,7 +39,35 @@ export function SlashCommandMenu() {
     }
 
     // Handle different block types using Plate's transform API
-    if (item.type === "hr") {
+    if (item.type === "table") {
+      editor.getTransforms(TablePlugin).insert.table({ rowCount: 3, colCount: 3 }, { select: true });
+    } else if (item.type === "callout") {
+      editor.getTransforms(CalloutPlugin).insert.callout({ select: true });
+    } else if (item.type === "toggle") {
+      // Open, so the line typed next (Enter) shows up inside it.
+      openNextToggles(editor);
+      editor.tf.setNodes({ type: "toggle" });
+    } else if (item.type === "img") {
+      // Pick a file, upload it, then put the image where the cursor was.
+      const at = editor.selection;
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/png,image/jpeg,image/gif,image/webp";
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        try {
+          const url = await uploadImageFile(file, file.name);
+          if (at) editor.tf.select(at);
+          insertImage(editor, url);
+        } catch (error) {
+          toast.error("Couldn't add the image", {
+            description: error instanceof Error ? error.message : undefined,
+          });
+        }
+      };
+      input.click();
+    } else if (item.type === "hr") {
       // Insert horizontal rule
       editor.tf.insertNodes({
         type: "hr",
@@ -98,9 +135,11 @@ export function SlashCommandMenu() {
         // Get cursor position for menu
         const range = domSelection.getRangeAt(0);
         const rect = range.getBoundingClientRect();
+        // The menu is position: fixed, so viewport coordinates as they are
+        // (adding the scroll offset put it off-screen on a scrolled page).
         setPosition({
-          top: rect.bottom + window.scrollY + 4,
-          left: rect.left + window.scrollX,
+          top: rect.bottom + 4,
+          left: rect.left,
         });
         return;
       }
@@ -176,12 +215,7 @@ export function SlashCommandMenu() {
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  // Reset selected index when filtered items change
-  useEffect(() => {
-    if (selectedIndex >= filteredItems.length) {
-      setSelectedIndex(Math.max(0, filteredItems.length - 1));
-    }
-  }, [filteredItems.length, selectedIndex]);
+
 
   if (!isOpen || filteredItems.length === 0) return null;
 

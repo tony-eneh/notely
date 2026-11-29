@@ -11,6 +11,12 @@ const isPublicRoute = createRouteMatcher([
   // handshake that will not carry the shared form data, so a signed-out share
   // would dead-end instead of reaching the route's redirect to sign-in.
   "/share-target",
+  // Public read-only pages for notes shared by link.
+  "/s/(.*)",
+  // Images of notes shared by link; the route checks the token and note.
+  "/api/s/(.*)",
+  // Called by a scheduler, not a browser; checks CRON_SECRET itself.
+  "/api/cron(.*)",
 ]);
 
 export default clerkMiddleware(async (auth, request) => {

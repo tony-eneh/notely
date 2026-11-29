@@ -614,6 +614,11 @@
   }
 }
 
+/* Focus mode (editor): only the note and its own top bar remain. */
+html[data-focus-mode] .app-header {
+  display: none;
+}
+
 /* make contents of clerk user popup clickable on mobile */
 .cl-userButtonPopoverRootBox {
   pointer-events: auto;

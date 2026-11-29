@@ -10,6 +10,11 @@ import {
   Code,
   Minus,
   Type,
+  ListChecks,
+  ImageIcon,
+  Table,
+  Lightbulb,
+  ChevronRight,
 } from "lucide-react";
 import { useEditorRef } from "@udecode/plate/react";
 
@@ -77,6 +82,41 @@ export const slashMenuItems: SlashMenuItem[] = [
     description: "Capture a code snippet",
     icon: <Code className="h-4 w-4" />,
     type: "code_block",
+  },
+  {
+    key: "todo",
+    label: "To-do list",
+    description: "Track tasks with checkboxes",
+    icon: <ListChecks className="h-4 w-4" />,
+    type: "action_item",
+  },
+  {
+    key: "table",
+    label: "Table",
+    description: "A 3 by 3 grid (add rows and columns from its bar)",
+    icon: <Table className="h-4 w-4" />,
+    type: "table",
+  },
+  {
+    key: "callout",
+    label: "Callout",
+    description: "Make a note stand out",
+    icon: <Lightbulb className="h-4 w-4" />,
+    type: "callout",
+  },
+  {
+    key: "toggle",
+    label: "Toggle",
+    description: "A collapsible section (Enter adds lines inside it)",
+    icon: <ChevronRight className="h-4 w-4" />,
+    type: "toggle",
+  },
+  {
+    key: "img",
+    label: "Image",
+    description: "Upload a picture (or paste / drop one)",
+    icon: <ImageIcon className="h-4 w-4" />,
+    type: "img",
   },
   {
     key: "hr",

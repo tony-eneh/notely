@@ -5,6 +5,8 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
+  // Migrations need a direct connection, not Neon's pooler.
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 model User {
@@ -15,6 +17,8 @@ model User {
   notes     Note[]
   folders   Folder[]
   pushSubscriptions PushSubscription[]
+  aiUsage   AiUsage[]
+  tags      Tag[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -25,6 +29,9 @@ model Note {
   content    Json?    // Plate JSON content
   plainText  String?  @db.Text // Plain text for search
   summary    String?  @db.Text // AI-generated summary
+  // Hash of the plain text the summary was made from (see summarySourceHash
+  // in lib/content.ts); a different hash means the summary is out of date.
+  summarySourceHash String?
   
   // Voice note fields
   audioUrl            String?  // App path /api/audio/<R2 key> (private bucket)
@@ -37,7 +44,14 @@ model Note {
   folderId   String?
   folder     Folder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
   tags       Tag[]
+  versions   NoteVersion[]
+  embedding  NoteEmbedding?
   isFavorite Boolean  @default(false)
+  isPinned   Boolean  @default(false) // Listed first in every view
+  deletedAt  DateTime? // In the Trash since; purged after 30 days
+  shareToken String?   @unique // Public read-only link /s/<token>; null = not shared
+  remindAt       DateTime? // When to remind the owner about this note
+  reminderSentAt DateTime? // Set once that reminder has been delivered
   isArchived Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -45,6 +59,8 @@ model Note {
   @@index([userId])
   @@index([folderId])
   @@index([createdAt])
+  @@index([userId, deletedAt])
+  @@index([remindAt])
 }
 
 model Folder {
@@ -52,6 +68,7 @@ model Folder {
   name      String
   icon      String?
   color     String?
+  position  Int      @default(0) // Order among siblings (set by drag to reorder)
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   notes     Note[]
@@ -65,11 +82,55 @@ model Folder {
   @@index([parentId])
 }
 
+// Tags belong to one user: a name is unique per user, not globally.
 model Tag {
-  id    String @id @default(cuid())
-  name  String @unique
-  color String @default("#6366f1")
-  notes Note[]
+  id     String @id @default(cuid())
+  name   String
+  color  String @default("#6366f1")
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notes  Note[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+// Semantic-search vector for a note (pgvector, text-embedding-3-small).
+// Written with raw SQL in lib/embeddings.ts, refreshed when textHash shows
+// the note's text has changed.
+model NoteEmbedding {
+  noteId    String                       @id
+  note      Note                         @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  userId    String
+  textHash  String
+  embedding Unsupported("vector(1536)")
+  updatedAt DateTime                     @default(now())
+
+  @@index([userId])
+}
+
+// Earlier states of a note, snapshotted on save (see lib/versions.ts).
+model NoteVersion {
+  id        String   @id @default(cuid())
+  noteId    String
+  note      Note     @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  userId    String
+  title     String
+  content   Json?
+  createdAt DateTime @default(now())
+
+  @@index([noteId, createdAt])
+}
+
+// Per-user, per-day count of AI calls, for the daily quota in lib/ai-quota.ts.
+model AiUsage {
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    DateTime @db.Date // UTC day
+  kind   String // "text" (complete, summarize, AI search) or "transcribe"
+  count  Int      @default(0)
+
+  @@id([userId, day, kind])
 }
 
 model PushSubscription {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { UserButton, useUser } from "@clerk/nextjs";
@@ -13,6 +13,9 @@ import {
   Archive,
   ChevronRight,
   Feather,
+  Hash,
+  Trash2,
+  MessageCircleQuestion,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -35,13 +38,31 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { CreateFolderDialog } from "./create-folder-dialog";
+import { CreateFolderDialog, type FolderDialogTarget } from "./create-folder-dialog";
+import { DeleteFolderDialog } from "./delete-folder-dialog";
+import { FolderItemMenu } from "./folder-item-menu";
+import { TagItemMenu } from "./tag-item-menu";
+import { FolderIcon } from "@/components/folders/folder-icon";
+import { useFolders } from "@/components/folders/folders-context";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { useClerkTheme } from "@/components/theme/clerk-theme";
 import { Folder } from "@/types";
+import { useToast } from "@/hooks/use-toast";
+import {
+  NOTE_DRAG_TYPE,
+  NOTES_CHANGED_EVENT,
+} from "@/components/folders/folders-context";
+
+// Drop target key for "All Notes", which takes a note out of its collection.
+const UNFILED = "__unfiled__";
+// Drag payload for reordering collections in the sidebar.
+const FOLDER_DRAG_TYPE = "application/x-notely-folder";
 
 const mainNavItems = [
   { title: "All Notes", href: "/notes", icon: FileText, filter: null },
   { title: "Favorites", href: "/notes?filter=favorites", icon: Star, filter: "favorites" },
   { title: "Archive", href: "/notes?filter=archive", icon: Archive, filter: "archive" },
+  { title: "Trash", href: "/notes?filter=trash", icon: Trash2, filter: "trash" },
 ];
 
 interface AppSidebarProps {
@@ -55,9 +76,167 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
   const { user } = useUser();
   const activeFilter = searchParams.get("filter");
   const activeFolderId = searchParams.get("folderId");
+  const activeTag = searchParams.get("tag");
+  const { tags } = useFolders();
+  const clerkTheme = useClerkTheme();
    const { isMobile, setOpenMobile } = useSidebar();
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
   const [createFolderOpen, setCreateFolderOpen] = useState(false);
+  const [folderDialogTarget, setFolderDialogTarget] = useState<FolderDialogTarget | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    name: string;
+    noteCount: number;
+    hasChildren: boolean;
+  } | null>(null);
+
+  const openFolderDialog = (target: FolderDialogTarget | null) => {
+    setFolderDialogTarget(target);
+    setCreateFolderOpen(true);
+  };
+
+  const folderMenu = (folder: Folder, isTopLevel: boolean) => (
+    <FolderItemMenu
+      name={folder.name}
+      canAddChild={isTopLevel}
+      onEdit={() =>
+        openFolderDialog({ id: folder.id, name: folder.name, color: folder.color, icon: folder.icon })
+      }
+      onAddChild={() => {
+        setExpandedFolders((prev) => new Set(prev).add(folder.id));
+        openFolderDialog({ parentId: folder.id, parentName: folder.name });
+      }}
+      onDelete={() =>
+        setDeleteTarget({
+          id: folder.id,
+          name: folder.name,
+          noteCount: folder._count?.notes ?? 0,
+          hasChildren: Boolean(folder.children?.length),
+        })
+      }
+    />
+  );
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  // Drag a note card onto a collection (or onto All Notes to unfile it).
+  const dropProps = (targetId: string, label: string) => ({
+    onDragOver: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes(NOTE_DRAG_TYPE)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      if (dropTarget !== targetId) setDropTarget(targetId);
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+        setDropTarget((current) => (current === targetId ? null : current));
+      }
+    },
+    onDrop: async (e: React.DragEvent) => {
+      const noteId = e.dataTransfer.getData(NOTE_DRAG_TYPE);
+      setDropTarget(null);
+      if (!noteId) return;
+      e.preventDefault();
+
+      const folderId = targetId === UNFILED ? null : targetId;
+      try {
+        const response = await fetch(`/api/notes/${noteId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ folderId }),
+        });
+        if (!response.ok) throw new Error();
+        window.dispatchEvent(new Event(NOTES_CHANGED_EVENT));
+        router.refresh();
+        toast({
+          title: folderId ? `Moved to ${label}` : "Removed from collection",
+        });
+      } catch {
+        toast({
+          title: "Couldn't move the note",
+          description: "Please try again.",
+          variant: "destructive",
+        });
+      }
+    },
+  });
+
+  // Drag a collection onto a sibling: dragged up it goes before that one,
+  // dragged down it goes after (so any slot, including the last, works).
+  const draggingFolder = useRef<{ id: string; parentId: string | null } | null>(null);
+  const [reorderTarget, setReorderTarget] = useState<string | null>(null);
+
+  const reorder = async (siblings: Folder[], draggedId: string, targetId: string) => {
+    const original = siblings.map((s) => s.id);
+    const movingDown = original.indexOf(draggedId) < original.indexOf(targetId);
+    const ids = original.filter((id) => id !== draggedId);
+    const at = ids.indexOf(targetId);
+    ids.splice(at === -1 ? ids.length : movingDown ? at + 1 : at, 0, draggedId);
+    try {
+      const response = await fetch("/api/folders/reorder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      if (!response.ok) throw new Error();
+      router.refresh();
+    } catch {
+      toast({ title: "Couldn't reorder collections", variant: "destructive" });
+    }
+  };
+
+  /** Note drops (move into) and collection drags (reorder) on one row. */
+  const folderRowProps = (folder: Folder, siblings: Folder[]) => {
+    const notes = dropProps(folder.id, folder.name);
+    const isFolderDrag = (e: React.DragEvent) => e.dataTransfer.types.includes(FOLDER_DRAG_TYPE);
+    const sameLevel = () =>
+      Boolean(
+        draggingFolder.current &&
+          draggingFolder.current.id !== folder.id &&
+          draggingFolder.current.parentId === (folder.parentId ?? null)
+      );
+    return {
+      draggable: true,
+      onDragStart: (e: React.DragEvent) => {
+        e.stopPropagation();
+        e.dataTransfer.setData(FOLDER_DRAG_TYPE, folder.id);
+        e.dataTransfer.effectAllowed = "move";
+        draggingFolder.current = { id: folder.id, parentId: folder.parentId ?? null };
+      },
+      onDragEnd: () => {
+        draggingFolder.current = null;
+        setReorderTarget(null);
+      },
+      onDragOver: (e: React.DragEvent) => {
+        if (!isFolderDrag(e)) return notes.onDragOver(e);
+        if (!sameLevel()) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        if (reorderTarget !== folder.id) setReorderTarget(folder.id);
+      },
+      onDragLeave: (e: React.DragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setReorderTarget((current) => (current === folder.id ? null : current));
+        }
+        notes.onDragLeave(e);
+      },
+      onDrop: (e: React.DragEvent) => {
+        if (!isFolderDrag(e)) return void notes.onDrop(e);
+        e.preventDefault();
+        const dragged = draggingFolder.current;
+        const ok = sameLevel();
+        setReorderTarget(null);
+        draggingFolder.current = null;
+        if (dragged && ok) void reorder(siblings, dragged.id, folder.id);
+      },
+    };
+  };
+
+  const reorderHighlight = (targetId: string) =>
+    reorderTarget === targetId && "ring-1 ring-sidebar-primary/60";
+
+  const dropHighlight = (targetId: string) =>
+    dropTarget === targetId && "ring-2 ring-sidebar-primary/60 bg-sidebar-accent";
 
   const closeMobile = () => {
     if (isMobile) setOpenMobile(false);
@@ -77,7 +256,12 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
 
   const handleNewNote = () => {
     closeMobile();
-    router.push("/notes/new");
+    // Inside a collection, the new note belongs to that collection.
+    router.push(
+      activeFolderId
+        ? `/notes/new?folderId=${encodeURIComponent(activeFolderId)}`
+        : "/notes/new"
+    );
   };
 
   return (
@@ -122,15 +306,20 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                   const isActive =
                     pathname === "/notes" &&
                     !activeFolderId &&
+                    !activeTag &&
                     activeFilter === item.filter;
                   return (
-                    <SidebarMenuItem key={item.href}>
+                    <SidebarMenuItem
+                      key={item.href}
+                      {...(item.filter === null ? dropProps(UNFILED, item.title) : {})}
+                    >
                       <SidebarMenuButton
                         asChild
                         isActive={isActive}
                         className={cn(
                           "relative px-3 py-2.5 transition-all duration-200",
-                          isActive && "bg-sidebar-accent sidebar-item-active"
+                          isActive && "bg-sidebar-accent sidebar-item-active",
+                          item.filter === null && dropHighlight(UNFILED)
                         )}
                       >
                         <Link href={item.href} onClick={closeMobile}>
@@ -153,6 +342,26 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
             </SidebarGroupContent>
           </SidebarGroup>
 
+          <SidebarGroup className="pt-0">
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild isActive={pathname === "/ask"} className="px-3 py-2.5">
+                    <Link href="/ask" onClick={closeMobile}>
+                      <MessageCircleQuestion
+                        className={cn(
+                          "h-4 w-4",
+                          pathname === "/ask" ? "text-sidebar-primary" : "text-sidebar-foreground/60"
+                        )}
+                      />
+                      <span className="font-medium text-sidebar-foreground/80">Ask your notes</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+
           {/* Divider */}
           <div className="my-4 mx-3 h-px bg-sidebar-border" />
 
@@ -164,7 +373,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                 variant="ghost"
                 size="icon"
                 className="h-5 w-5 text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent"
-                onClick={() => setCreateFolderOpen(true)}
+                onClick={() => openFolderDialog(null)}
                 aria-label="New collection"
               >
                 <Plus className="h-3 w-3" />
@@ -184,7 +393,14 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                 ) : (
                   folders.map((folder) => (
                     <SidebarMenuItem key={folder.id}>
-                      <div className="flex items-center gap-0.5">
+                      <div
+                        className={cn(
+                          "group/folder flex items-center gap-0.5 rounded-md transition-colors",
+                          dropHighlight(folder.id),
+                          reorderHighlight(folder.id)
+                        )}
+                        {...folderRowProps(folder, folders)}
+                      >
                       {folder.children && folder.children.length > 0 ? (
                         <button
                           type="button"
@@ -209,10 +425,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                         className="group min-w-0 flex-1 px-2 py-2"
                       >
                         <Link href={`/notes?folderId=${folder.id}`} onClick={closeMobile}>
-                          <FolderClosed
-                            className="h-4 w-4 shrink-0"
-                            style={{ color: folder.color || 'var(--sidebar-primary)' }}
-                          />
+                          <FolderIcon icon={folder.icon} color={folder.color} className="h-4 w-4 shrink-0" />
                           <span className="flex-1 truncate text-sidebar-foreground/80 font-medium">
                             {folder.name}
                           </span>
@@ -223,6 +436,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                           )}
                         </Link>
                       </SidebarMenuButton>
+                      {folderMenu(folder, true)}
                       </div>
                       <AnimatePresence>
                         {expandedFolders.has(folder.id) && folder.children && (
@@ -234,20 +448,27 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                           >
                             <SidebarMenuSub>
                               {folder.children.map((child) => (
-                                <SidebarMenuSubItem key={child.id}>
+                                <SidebarMenuSubItem
+                                  key={child.id}
+                                  className={cn("group/folder flex items-center rounded-md", reorderHighlight(child.id))}
+                                  {...folderRowProps(child, folder.children ?? [])}
+                                >
                                   <SidebarMenuSubButton
                                     asChild
                                     isActive={activeFolderId === child.id}
-                                    className="py-2"
+                                    className={cn("min-w-0 flex-1 py-2", dropHighlight(child.id))}
                                   >
                                     <Link href={`/notes?folderId=${child.id}`} onClick={closeMobile}>
-                                      <FolderClosed
-                                        className="h-3 w-3"
-                                        style={{ color: child.color || 'var(--sidebar-primary)' }}
-                                      />
-                                      <span className="text-sidebar-foreground/70">{child.name}</span>
+                                      <FolderIcon icon={child.icon} color={child.color} className="h-3 w-3" />
+                                      <span className="flex-1 truncate text-sidebar-foreground/70">{child.name}</span>
+                                      {child._count && (
+                                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-sidebar-accent text-sidebar-foreground/50">
+                                          {child._count.notes}
+                                        </span>
+                                      )}
                                     </Link>
                                   </SidebarMenuSubButton>
+                                  {folderMenu(child, false)}
                                 </SidebarMenuSubItem>
                               ))}
                             </SidebarMenuSub>
@@ -260,6 +481,41 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
+          {tags.length > 0 && (
+            <>
+              <div className="my-4 mx-3 h-px bg-sidebar-border" />
+              <SidebarGroup>
+                <SidebarGroupLabel className="px-3 text-[11px] uppercase tracking-widest text-sidebar-foreground/50 font-medium">
+                  Tags
+                </SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {tags.map((t) => (
+                      <SidebarMenuItem key={t.id} className="group/tag flex items-center">
+                        <SidebarMenuButton
+                          asChild
+                          isActive={pathname === "/notes" && activeTag === t.name}
+                          className="min-w-0 flex-1 px-3 py-1.5"
+                        >
+                          <Link
+                            href={`/notes?tag=${encodeURIComponent(t.name)}`}
+                            onClick={closeMobile}
+                          >
+                            <Hash className="h-3.5 w-3.5 shrink-0" style={{ color: t.color }} />
+                            <span className="flex-1 truncate text-sidebar-foreground/80">{t.name}</span>
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-sidebar-accent text-sidebar-foreground/50">
+                              {t.count}
+                            </span>
+                          </Link>
+                        </SidebarMenuButton>
+                        <TagItemMenu tag={t} />
+                      </SidebarMenuItem>
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            </>
+          )}
         </ScrollArea>
       </SidebarContent>
 
@@ -270,6 +526,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
           <div className="flex items-center gap-3">
             <UserButton
               appearance={{
+                theme: clerkTheme,
                 elements: {
                   avatarBox: "h-9 w-9 ring-2 ring-sidebar-primary/20",
                 },
@@ -284,22 +541,30 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
               </span>
             </div>
           </div>
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            asChild
-            className="text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent"
-          >
-            <Link href="/settings">
-              <Settings className="h-4 w-4" />
-            </Link>
-          </Button>
+          <div className="flex items-center">
+            <ThemeToggle className="text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent" />
+            <Button
+              variant="ghost"
+              size="icon"
+              asChild
+              className="text-sidebar-foreground/50 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+            >
+              <Link href="/settings" onClick={closeMobile} aria-label="Settings">
+                <Settings className="h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
         </div>
       </SidebarFooter>
 
       <CreateFolderDialog
         open={createFolderOpen}
         onOpenChange={setCreateFolderOpen}
+        target={folderDialogTarget}
+      />
+      <DeleteFolderDialog
+        folder={deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
       />
     </Sidebar>
   );

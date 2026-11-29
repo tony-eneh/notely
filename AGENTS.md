@@ -19,15 +19,16 @@ This file helps AI assistants understand the Notely project structure, patterns,
 
 | Category | Technology | Version | Purpose |
 |----------|------------|---------|---------|
-| **Framework** | Next.js | 16.1.1 | React framework with App Router |
+| **Framework** | Next.js | 16.2.2 | React framework with App Router |
 | **Language** | TypeScript | Latest | Type-safe development |
 | **Editor** | Plate | 48.0.5 | Rich text editor framework |
 | **UI Library** | Radix UI + shadcn/ui | Latest | Accessible component primitives |
 | **Styling** | Tailwind CSS | Latest | Utility-first CSS |
-| **Animation** | Framer Motion | 12.23.26 | Smooth animations |
-| **Database** | PostgreSQL (via Prisma) | 6.19.1 | Data persistence |
-| **ORM** | Prisma | 6.19.1 | Type-safe database access |
-| **Auth** | Clerk | 6.36.5 | Authentication & user management |
+| **Animation** | Motion (`motion/react`) | 12.23.26 | Smooth animations |
+| **Database** | PostgreSQL on Neon (via Prisma) | 6.19.3 | Data persistence |
+| **ORM** | Prisma | 6.19.3 | Type-safe database access |
+| **Auth** | Clerk | 7.10.10 | Authentication & user management |
+| **Storage** | Cloudflare R2 (private bucket) | AWS SDK v3 | Voice note audio |
 | **AI** | OpenAI via Vercel AI SDK | 6.0.5 | AI features (completion, search, summarization) |
 
 ## Architecture Patterns
@@ -116,19 +117,41 @@ content: {
 - **ui/** - shadcn/ui components (Button, Input, Dialog, etc.)
 - **editor/** - Plate editor configuration and toolbar
 - **layout/** - App shell (Sidebar, Header)
-- **notes/** - Note-specific components (NoteCard, NoteList, NoteEditor)
+- **notes/** - Note-specific components (NoteCard, NoteList, NoteEditorClient, TagInput, NoteActionsMenu)
+- **folders/** - `FoldersProvider` (folders and tags loaded by the dashboard layout, shared via context) and the "Move to" menu
+- **shortcuts/** - Global keyboard shortcuts and the `?` cheat sheet (the list lives in `src/lib/shortcuts.ts`)
+- **theme/** - `next-themes` provider and the light / dark / system toggle
 
 ### `/src/lib` - Utilities & Configuration
 
 - `db.ts` - Prisma client singleton
-- `ai.ts` - OpenAI client and model configuration
+- `ai.ts` - OpenAI client, model configuration and `aiErrorResponse`
+- `ai-quota.ts` - Per-user daily AI quota (`consumeAiQuota`, backed by the `AiUsage` table); call it in every route that hits OpenAI
+- `content.ts` - `extractPlainText` (Plate JSON to text) and `summarySourceHash`
+- `note-input.ts` - `parseNoteFields`: validates note create/update bodies
+- `folders.ts` - `resolveOwnedFolderId`: checks a folderId belongs to the user
+- `tags.ts` - Tag name cleanup and per-user `connectOrCreate`
+- `storage.ts` - R2 access: upload, signed URLs, listing and cleanup. Voice notes live under `voice-notes/<userId>/`, images under `images/<userId>/`; both are served by owner-checked routes (`/api/audio/...`, `/api/images/...`) that redirect to signed URLs
+- `trash.ts` - Soft delete helpers: `hardDeleteNotes` (also removes files no other note uses) and the 30-day `purgeExpiredTrash`
+- `versions.ts` - Version history snapshots, at most one per 10 minutes, 50 per note
+- `embeddings.ts` - pgvector semantic ranking; notes are embedded lazily at search time when their text hash changes
+- `markdown.ts` / `zip.ts` - Plate JSON to and from Markdown, and a store-only zip writer, for export and import
+- `push.ts` - Web push to all of a user's devices (used by the reminders cron)
+- `ids.ts` - Client-made note ids (lets a note be created offline)
+- `hashtags.ts`, `templates.ts`, `shortcuts.ts`, `folder-colors.ts` - Small shared definitions
 - `utils.ts` - General utilities (cn for classnames)
 
 ### `/src/hooks` - Custom React Hooks
 
-- `use-notes.ts` - Notes data fetching and mutations
+- `use-notes.ts` - Notes list fetching and optimistic mutations (delete has a 5s undo window)
+- `use-note-autosave.ts` - The editor's save engine: debounced autosave, create-on-first-content, flush on leave
+- `use-online.ts` - Online and outbox state via `useSyncExternalStore`
 - `use-mobile.ts` - Responsive breakpoint detection
 - `use-toast.ts` - Toast notification system
+
+### Scheduled routes
+
+`/api/cron/reminders` (push for due reminders) and `/api/cron/sweep-files` (delete unreferenced uploads) expect `Authorization: Bearer <CRON_SECRET>`. Vercel Cron calls both once a day (see `vercel.json`; Hobby allows nothing more frequent), so a push reminder can arrive up to a day late. While the app is open, `RemindersWatcher` shows reminders on time.
 
 ### `/src/types` - TypeScript Definitions
 
@@ -195,7 +218,7 @@ const notes = await db.note.findMany({
 **Cascade behavior:**
 - Deleting User → deletes all Notes, Folders
 - Deleting Folder → sets `folderId` to null on Notes
-- Tags are shared across users (unique by name)
+- Tags belong to one user (name unique per user, `@@unique([userId, name])`)
 
 ## AI Integration
 
@@ -229,8 +252,10 @@ export const embeddingModel = openai.embedding("text-embedding-3-small");
 
 Required environment variables:
 ```env
-# Database
-DATABASE_URL="postgresql://..."
+# Database: local Docker Postgres (compose.yaml, port 5433), set in .env
+# On Vercel these come from Neon: pooled for the app, direct for migrations
+DATABASE_URL="postgresql://notely:notely@localhost:5433/notely"
+DATABASE_URL_UNPOOLED="postgresql://notely:notely@localhost:5433/notely"
 
 # Authentication
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="pk_..."
@@ -261,13 +286,13 @@ NEXT_PUBLIC_CLERK_SIGN_UP_URL="/sign-up"
 2. **Prisma logs:** Enable with `log: ['query']` in db.ts
 3. **Console prefixes:** Look for `[ROUTE_NAME]` in logs
 4. **Type errors:** Run `npx tsc --noEmit` to check TypeScript errors
-5. **Database sync:** Run `npx prisma db push` if schema is out of sync
+5. **Database sync:** Schema changes go through migrations in `prisma/migrations`; don't use `prisma db push` against production. Vercel applies them with `prisma migrate deploy` after a successful build (see `vercel.json`); previews share the long-lived `preview` Neon branch
 
 ### When Modifying the Editor
 
 - Plate configuration is in `src/components/editor/plugins.ts`
 - Toolbar in `src/components/editor/toolbar.tsx`
-- Content extraction helpers are inline in API routes
+- Plain-text extraction lives in `src/lib/content.ts` (`extractPlainText`)
 - Always test with various content types (headings, lists, code blocks)
 
 ### When Working with Styles
