@@ -2,7 +2,8 @@
 
 import { useEditorRef } from "@udecode/plate/react";
 import { TablePlugin } from "@udecode/plate-table/react";
-import { Columns3, Rows3, Trash2, Minus } from "lucide-react";
+import { useToggleButton, useToggleButtonState } from "@udecode/plate-toggle/react";
+import { Columns3, Rows3, Trash2, Minus, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Plate render props */
@@ -11,6 +12,8 @@ type RenderProps = {
   children?: React.ReactNode;
   className?: string;
   element?: any;
+  /** Injected by IndentPlugin (marginLeft) for indented blocks. */
+  style?: React.CSSProperties;
 };
 
 /** A small bar over a table, visible while the cursor is inside it. */
@@ -83,16 +86,43 @@ export function TableCellHeaderElement({ attributes, children }: RenderProps) {
 }
 
 /** A highlighted note block with an emoji, from the Callout slash command. */
-export function CalloutElement({ attributes, children, element, className }: RenderProps) {
+export function CalloutElement({ attributes, children, element, className, style }: RenderProps) {
   return (
     <div
       className={cn("my-3 flex gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3", className)}
+      style={style}
       {...attributes}
     >
       <span contentEditable={false} className="select-none text-lg leading-6" aria-hidden="true">
         {element?.icon || "💡"}
       </span>
       <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * A collapsible block (Toggle slash command). Its content is the indented
+ * blocks right after it: Enter on an open toggle starts one, Enter on an
+ * empty indented line or Shift+Tab steps back out. Open state isn't saved,
+ * so toggles load closed.
+ */
+export function ToggleElement({ attributes, children, element, className, style }: RenderProps) {
+  const state = useToggleButtonState(element?.id);
+  const { open, buttonProps } = useToggleButton(state);
+  return (
+    <div className={cn("relative py-1 pl-6", className)} style={style} {...attributes}>
+      <button
+        type="button"
+        contentEditable={false}
+        aria-label={open ? "Collapse" : "Expand"}
+        aria-expanded={open}
+        className="absolute left-0 top-1.5 flex h-5 w-5 select-none items-center justify-center rounded text-muted-foreground hover:bg-accent"
+        {...buttonProps}
+      >
+        <ChevronRight className={cn("h-4 w-4 transition-transform", open && "rotate-90")} />
+      </button>
+      {children}
     </div>
   );
 }

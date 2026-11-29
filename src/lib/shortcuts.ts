@@ -71,6 +71,8 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ["Ctrl", "I"], label: "Italic" },
       { keys: ["Ctrl", "U"], label: "Underline" },
       { keys: ["/"], label: "Insert block (at line start)" },
+      { keys: ["Tab"], label: "Indent (nests a line inside a toggle)" },
+      { keys: ["Shift", "Tab"], label: "Outdent" },
       { keys: ["Esc"], label: "Back to the list (from the title)" },
     ],
   },

@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { groupToggles, indentOf, INDENT_STEP_PX, type BlockGroup } from "@/lib/toggles";
 
 // Read-only rendering of Plate JSON on the server (the shared-note page),
 // without loading the editor. Unknown node types fall back to their text.
@@ -154,6 +155,32 @@ function renderNode(node: unknown, key: number, opts: RenderOptions): React.Reac
   }
 }
 
+/**
+ * Top-level blocks, keeping the editor's indents and showing each toggle
+ * open (as <details>, so readers can still fold it) with its content.
+ */
+function renderGroups(groups: BlockGroup[], opts: RenderOptions): React.ReactNode {
+  return groups.map(({ block, inner }, i) => {
+    const level = indentOf(block);
+    const style = level ? { marginLeft: level * INDENT_STEP_PX } : undefined;
+    if ((block as Element | null)?.type === "toggle") {
+      return (
+        <details key={i} open className="my-1 [&>summary::-webkit-details-marker]:hidden">
+          <summary className="cursor-pointer list-none py-1 leading-relaxed" style={style}>
+            <span aria-hidden="true" className="mr-2 inline-block text-muted-foreground transition-transform [details[open]>summary>&]:rotate-90">
+              {"▸"}
+            </span>
+            {renderChildren((block as Element).children, opts)}
+          </summary>
+          {renderGroups(inner, opts)}
+        </details>
+      );
+    }
+    const node = renderNode(block, i, opts);
+    return style ? <div key={i} style={style}>{node}</div> : node;
+  });
+}
+
 export function NoteRenderer({
   content,
   privateImages = false,
@@ -169,7 +196,7 @@ export function NoteRenderer({
   const opts = { privateImages, shareToken };
   return (
     <div className="text-[16px] leading-[1.6] text-foreground">
-      {blocks.map((block, i) => renderNode(block, i, opts))}
+      {renderGroups(groupToggles(blocks), opts)}
     </div>
   );
 }

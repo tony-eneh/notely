@@ -14,6 +14,7 @@ import {
   ImageIcon,
   Table,
   Lightbulb,
+  ChevronRight,
 } from "lucide-react";
 import { useEditorRef } from "@udecode/plate/react";
 
@@ -102,6 +103,13 @@ export const slashMenuItems: SlashMenuItem[] = [
     description: "Make a note stand out",
     icon: <Lightbulb className="h-4 w-4" />,
     type: "callout",
+  },
+  {
+    key: "toggle",
+    label: "Toggle",
+    description: "A collapsible section (Enter adds lines inside it)",
+    icon: <ChevronRight className="h-4 w-4" />,
+    type: "toggle",
   },
   {
     key: "img",

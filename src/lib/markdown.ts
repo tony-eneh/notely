@@ -1,7 +1,10 @@
 // Converts between Notely's Plate JSON and Markdown, for export and import.
 // Covers the node types the editor produces: paragraphs, h1-h3, quotes,
 // code blocks, dividers, bulleted / numbered lists, checklists, links and
-// the bold / italic / underline / strike / code marks.
+// the bold / italic / underline / strike / code marks. Toggles export as
+// <details> wrapping the blocks they enclose.
+
+import { groupToggles, type BlockGroup } from "./toggles";
 
 type Leaf = {
   text: string;
@@ -132,18 +135,22 @@ function blockToMarkdown(block: Node): string {
   }
 }
 
-/** Markdown for a note: its title as a heading, then the body. */
-export function plateToMarkdown(content: unknown, title?: string): string {
-  const blocks = Array.isArray(content) ? (content as Node[]) : [];
+/** Blank-line separated Markdown for a run of top-level blocks. */
+function groupsToMarkdown(groups: BlockGroup[]): string[] {
   const parts: string[] = [];
-  if (title?.trim()) parts.push(`# ${title.trim()}`);
-
   // Consecutive checklist items read as one list, so join them without the
   // blank line that separates other blocks.
   let previous: string | undefined;
-  for (const block of blocks) {
-    const md = blockToMarkdown(block);
+  for (const { block, inner } of groups) {
     const type = isElement(block) ? block.type : "";
+    const md =
+      type === "toggle"
+        ? [
+            `<details>\n<summary>${inlineToMarkdown((block as Element).children)}</summary>`,
+            ...groupsToMarkdown(inner),
+            "</details>",
+          ].join("\n\n")
+        : blockToMarkdown(block as Node);
     if (!md.trim() && type !== "hr") {
       previous = type;
       continue;
@@ -155,6 +162,15 @@ export function plateToMarkdown(content: unknown, title?: string): string {
     }
     previous = type;
   }
+  return parts;
+}
+
+/** Markdown for a note: its title as a heading, then the body. */
+export function plateToMarkdown(content: unknown, title?: string): string {
+  const blocks = Array.isArray(content) ? (content as Node[]) : [];
+  const parts: string[] = [];
+  if (title?.trim()) parts.push(`# ${title.trim()}`);
+  parts.push(...groupsToMarkdown(groupToggles(blocks)));
   return `${parts.join("\n\n")}\n`;
 }
 

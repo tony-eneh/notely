@@ -7,6 +7,7 @@ import { slashMenuItems, SlashMenuItem } from "./slash-menu";
 import { insertImage } from "@udecode/plate-media";
 import { TablePlugin } from "@udecode/plate-table/react";
 import { CalloutPlugin } from "@udecode/plate-callout/react";
+import { openNextToggles } from "@udecode/plate-toggle/react";
 import { uploadImageFile } from "@/lib/image-upload";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
@@ -42,6 +43,10 @@ export function SlashCommandMenu() {
       editor.getTransforms(TablePlugin).insert.table({ rowCount: 3, colCount: 3 }, { select: true });
     } else if (item.type === "callout") {
       editor.getTransforms(CalloutPlugin).insert.callout({ select: true });
+    } else if (item.type === "toggle") {
+      // Open, so the line typed next (Enter) shows up inside it.
+      openNextToggles(editor);
+      editor.tf.setNodes({ type: "toggle" });
     } else if (item.type === "img") {
       // Pick a file, upload it, then put the image where the cursor was.
       const at = editor.selection;
