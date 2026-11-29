@@ -146,12 +146,12 @@ content: {
 - `use-notes.ts` - Notes list fetching and optimistic mutations (delete has a 5s undo window)
 - `use-note-autosave.ts` - The editor's save engine: debounced autosave, create-on-first-content, flush on leave
 - `use-online.ts` - Online and outbox state via `useSyncExternalStore`
+- `use-mobile.ts` - Responsive breakpoint detection
+- `use-toast.ts` - Toast notification system
 
 ### Scheduled routes
 
 `/api/cron/reminders` (push for due reminders) and `/api/cron/sweep-files` (delete unreferenced uploads) expect `Authorization: Bearer <CRON_SECRET>`. Vercel Cron calls both once a day (see `vercel.json`; Hobby allows nothing more frequent), so a push reminder can arrive up to a day late. While the app is open, `RemindersWatcher` shows reminders on time.
-- `use-mobile.ts` - Responsive breakpoint detection
-- `use-toast.ts` - Toast notification system
 
 ### `/src/types` - TypeScript Definitions
 
