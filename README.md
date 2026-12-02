@@ -1,4 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Notely
+
+Notion-style notes with AI built in: rich text editing, voice notes transcribed by Whisper, semantic search over your notes, and answers to questions that cite the notes they came from. Installable as a PWA with offline editing.
+
+**Live:** [notely.joypinness.com](https://notely.joypinness.com)
+
+![Notely](public/screenshot-wide.png)
+
+## Features
+
+- Rich text editor (Plate) with slash commands, tables, callouts, toggles and drag and drop
+- AI completion, summarization and writing assist (Vercel AI SDK, OpenAI), with per-user quotas
+- Voice notes: recorded in the browser, stored in Cloudflare R2, transcribed with Whisper
+- Semantic search: `text-embedding-3-small` vectors in Postgres (pgvector), falling back to keyword search
+- Ask your notes: answers grounded in your most relevant notes, cited as [1], [2]
+- Folders, tags, trash, bulk actions, export, print and public share links
+- PWA: installable, offline page, background sync for offline edits, Web Share Target
+- Reminders with push notifications (Web Push, VAPID) and scheduled cron jobs
+
+## Stack
+
+Next.js (App Router) · TypeScript · Prisma · Postgres (Neon in production, Docker locally) · pgvector · Clerk · OpenAI · Cloudflare R2 · Tailwind · Radix UI · Vitest · Vercel
+
+## Architecture
+
+- `src/app/(dashboard)`: notes, ask and settings pages
+- `src/app/api`: route handlers for notes, folders, tags, uploads, AI (`ai/complete`, `ai/summarize`, `ai/search`, `ai/ask`, `ai/transcribe`), push, reminders and the Clerk webhook
+- `src/lib/embeddings.ts`: embedding upserts and cosine ranking in SQL
+- `public/sw.js`: service worker for offline support and background sync
+- Migrations in `prisma/migrations` run on Vercel after a successful build
 
 ## Getting Started
 
@@ -59,33 +88,3 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Features
-
-- 📝 Rich text editing with Plate editor
-- 🤖 AI-powered text completion and summarization
-- 🎙️ Voice notes with automatic transcription (Whisper)
-- 🔍 Semantic search across notes
-- 📱 Progressive Web App (installable, offline support)
-- 🔔 Push notifications
-- 🔗 Web Share Target (receive shared content from other apps)
-- 🌐 Background sync for offline edits
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
