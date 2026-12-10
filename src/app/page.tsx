@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { ArrowRight, Feather, Sparkles, FileText, Search } from "lucide-react";
 
+import { JoypinnessCredit } from "@/components/joypinness-credit";
 import { Button } from "@/components/ui/button";
 
 export default async function HomePage() {
@@ -139,6 +140,7 @@ export default async function HomePage() {
           <p className="text-sm text-muted-foreground">
             &copy; {new Date().getFullYear()} Notely. Crafted with care.
           </p>
+          <JoypinnessCredit />
         </div>
       </footer>
     </div>
