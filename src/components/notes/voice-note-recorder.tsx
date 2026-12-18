@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Mic, Square, Play, Pause, Trash2, Check, Loader2, X } from "lucide-react";
+import { Mic, Square, Play, Pause, Trash2, Check, Loader2, X, TriangleAlert } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 import { Button } from "@/components/ui/button";
@@ -506,9 +506,10 @@ export function VoiceNoteRecorder({
           <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="text-xs text-muted-foreground"
+            className="flex items-center gap-1.5 text-xs text-muted-foreground"
           >
-            ⚠️ {MAX_DURATION - duration} seconds remaining
+            <TriangleAlert className="h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={2} aria-hidden="true" />
+            {MAX_DURATION - duration} seconds remaining
           </motion.p>
         )}
       </div>

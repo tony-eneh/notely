@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { CalloutIcon } from "@/components/editor/callout-icon";
 import { groupToggles, indentOf, INDENT_STEP_PX, type BlockGroup } from "@/lib/toggles";
 
 // Read-only rendering of Plate JSON on the server (the shared-note page),
@@ -121,7 +122,7 @@ function renderNode(node: unknown, key: number, opts: RenderOptions): React.Reac
     case "callout":
       return (
         <div key={key} className="my-3 flex gap-3 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3">
-          <span aria-hidden="true">{(el as { icon?: string }).icon || "\ud83d\udca1"}</span>
+          <CalloutIcon icon={(el as { icon?: string }).icon} />
           <div className="min-w-0 flex-1">{children}</div>
         </div>
       );
