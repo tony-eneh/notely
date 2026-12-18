@@ -5,6 +5,7 @@ import { TablePlugin } from "@udecode/plate-table/react";
 import { useToggleButton, useToggleButtonState } from "@udecode/plate-toggle/react";
 import { Columns3, Rows3, Trash2, Minus, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CalloutIcon } from "./callout-icon";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Plate render props */
 type RenderProps = {
@@ -85,7 +86,7 @@ export function TableCellHeaderElement({ attributes, children }: RenderProps) {
   );
 }
 
-/** A highlighted note block with an emoji, from the Callout slash command. */
+/** A highlighted note block with an icon, from the Callout slash command. */
 export function CalloutElement({ attributes, children, element, className, style }: RenderProps) {
   return (
     <div
@@ -93,8 +94,8 @@ export function CalloutElement({ attributes, children, element, className, style
       style={style}
       {...attributes}
     >
-      <span contentEditable={false} className="select-none text-lg leading-6" aria-hidden="true">
-        {element?.icon || "💡"}
+      <span contentEditable={false} className="select-none">
+        <CalloutIcon icon={element?.icon} />
       </span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
