@@ -61,6 +61,12 @@
 
 :root {
   --radius: 0.5rem;
+
+  /* Motion tokens: mirrored in src/lib/motion.ts */
+  --motion-fast: 150ms;
+  --motion-base: 250ms;
+  --motion-slow: 400ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   
   /* Warm paper background with subtle cream tones */
   --background: oklch(0.98 0.005 85);
@@ -372,7 +378,8 @@
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
-  transition: all 0.15s ease;
+  transition: color var(--motion-fast) var(--ease-out),
+    text-decoration-thickness var(--motion-fast) var(--ease-out);
 }
 
 .notion-editor a:hover {
@@ -404,7 +411,7 @@
 .notion-editor [data-slate-node="element"] {
   position: relative;
   border-radius: 0.25rem;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--motion-fast) var(--ease-out);
 }
 
 .notion-editor [data-slate-node="element"]:hover {
@@ -424,10 +431,11 @@
    ANIMATIONS & TRANSITIONS
    ═══════════════════════════════════════════════════════════════════════════ */
 
-@keyframes fadeIn {
+/* Landing hero entrance. CSS, so it plays before hydration and with JS off. */
+@keyframes motion-rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -435,46 +443,44 @@
   }
 }
 
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateX(-8px);
+.motion-hero > * {
+  animation: motion-rise var(--motion-slow) var(--ease-out) both;
+}
+
+.motion-hero > :nth-child(2) { animation-delay: 50ms; }
+.motion-hero > :nth-child(3) { animation-delay: 100ms; }
+.motion-hero > :nth-child(n + 4) { animation-delay: 150ms; }
+
+/* Press feedback for cards and other non-Button pressables. */
+.press {
+  transition-property: transform, box-shadow, border-color, color, background-color;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-out);
+}
+
+.press:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-hero > * {
+    animation: none;
   }
-  to {
-    opacity: 1;
-    transform: translateX(0);
+
+  .press:active {
+    transform: none;
+  }
+
+  .btn-shine::after {
+    transition: none;
+  }
+
+  /* tw-animate-css enter/exit (dialogs, sheets, menus): appear in place. */
+  .animate-in,
+  .animate-out {
+    animation-duration: 1ms !important;
   }
 }
-
-@keyframes scaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.animate-fade-in {
-  animation: fadeIn 0.4s ease-out forwards;
-}
-
-.animate-slide-in {
-  animation: slideIn 0.3s ease-out forwards;
-}
-
-.animate-scale-in {
-  animation: scaleIn 0.2s ease-out forwards;
-}
-
-/* Staggered animation delays */
-.stagger-1 { animation-delay: 0.05s; }
-.stagger-2 { animation-delay: 0.1s; }
-.stagger-3 { animation-delay: 0.15s; }
-.stagger-4 { animation-delay: 0.2s; }
-.stagger-5 { animation-delay: 0.25s; }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    COMPONENT ENHANCEMENTS
@@ -555,7 +561,7 @@
     oklch(1 0 0 / 0.1),
     transparent
   );
-  transition: left 0.5s ease;
+  transition: left var(--motion-slow) var(--ease-out);
 }
 
 .btn-shine:hover::after {

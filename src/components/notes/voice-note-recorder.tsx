@@ -4,7 +4,9 @@ import { useState, useRef, useEffect } from "react";
 import { Mic, Square, Play, Pause, Trash2, Check, Loader2, X, TriangleAlert } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
+import { PresenceFade } from "@/components/motion";
 import { Button } from "@/components/ui/button";
+import { TRANSITION } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 
@@ -324,9 +326,10 @@ export function VoiceNoteRecorder({
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.95 }}
+      initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.95 }}
+      exit={{ opacity: 0, scale: 0.98 }}
+      transition={TRANSITION.base}
       className="card-paper relative rounded-2xl border border-border/50 p-6 shadow-lg"
     >
       {/* Without this the only exit from the recorder is to record something
@@ -366,13 +369,15 @@ export function VoiceNoteRecorder({
             <motion.div
               key={index}
               className={cn(
-                "w-1.5 rounded-full transition-colors",
+                "h-20 w-1.5 rounded-full transition-colors",
                 state === "recording" && !isPaused ? "bg-primary" : "bg-muted"
               )}
+              // scaleY instead of height: no layout work at 60 fps.
+              initial={false}
               animate={{
-                height: state === "recording" && !isPaused
-                  ? `${Math.max(8, value * 80)}px`
-                  : "8px",
+                scaleY: state === "recording" && !isPaused
+                  ? Math.max(8, value * 80) / 80
+                  : 0.1,
               }}
               transition={{ duration: 0.1 }}
             />
@@ -383,12 +388,7 @@ export function VoiceNoteRecorder({
         <div className="flex items-center gap-3">
           <AnimatePresence mode="wait">
             {state === "idle" && (
-              <motion.div
-                key="start"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              >
+              <PresenceFade key="start">
                 <Button
                   size="lg"
                   onClick={startRecording}
@@ -396,17 +396,11 @@ export function VoiceNoteRecorder({
                 >
                   <Mic className="h-6 w-6" />
                 </Button>
-              </motion.div>
+              </PresenceFade>
             )}
 
             {state === "recording" && (
-              <motion.div
-                key="stop"
-                className="flex items-center gap-3"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              >
+              <PresenceFade key="stop" className="flex items-center gap-3">
                 <Button
                   size="lg"
                   variant="outline"
@@ -426,17 +420,11 @@ export function VoiceNoteRecorder({
                 >
                   <Square className="h-6 w-6" />
                 </Button>
-              </motion.div>
+              </PresenceFade>
             )}
 
             {state === "stopped" && (
-              <motion.div
-                key="preview"
-                className="flex gap-3"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              >
+              <PresenceFade key="preview" className="flex gap-3">
                 <Button
                   size="lg"
                   variant="outline"
@@ -467,21 +455,16 @@ export function VoiceNoteRecorder({
                   <Check className="h-5 w-5" />
                   Create Note
                 </Button>
-              </motion.div>
+              </PresenceFade>
             )}
 
             {state === "transcribing" && (
-              <motion.div
-                key="transcribing"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              >
+              <PresenceFade key="transcribing">
                 <Button size="lg" disabled className="gap-2 px-6">
                   <Loader2 className="h-5 w-5 animate-spin" />
                   Transcribing...
                 </Button>
-              </motion.div>
+              </PresenceFade>
             )}
           </AnimatePresence>
         </div>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "motion/react";
+import { motion, useIsPresent } from "motion/react";
 import {
   Archive,
   ArchiveRestore,
@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MoveToMenuItems } from "@/components/folders/move-to-menu";
 import { NOTES_CHANGED_EVENT } from "@/components/folders/folders-context";
+import { TRANSITION } from "@/lib/motion";
 
 type BulkAction =
   | "archive"
@@ -54,6 +55,7 @@ const PAST_TENSE: Record<string, string> = {
 /** Floating bar for acting on the notes selected in the list. */
 export function BulkActionsBar({ ids, kind, onClear }: BulkActionsBarProps) {
   const router = useRouter();
+  const isPresent = useIsPresent();
   const [busy, setBusy] = useState(false);
 
   const run = async (op: BulkAction) => {
@@ -89,6 +91,9 @@ export function BulkActionsBar({ ids, kind, onClear }: BulkActionsBarProps) {
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 16 }}
+      transition={TRANSITION.base}
+      // A leaving bar must not catch the next tap.
+      style={{ pointerEvents: isPresent ? undefined : "none" }}
       className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 flex-wrap items-center gap-1 rounded-xl border bg-popover px-2 py-1.5 shadow-xl"
       role="toolbar"
       aria-label="Actions for selected notes"
