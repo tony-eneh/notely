@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Play, Pause, Volume2, VolumeX, Download } from "lucide-react";
-import { motion } from "motion/react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -122,10 +121,10 @@ export function AudioPlayer({ audioUrl: rawAudioUrl, duration, className }: Audi
             onClick={handleProgressClick}
             className="h-2 bg-muted rounded-full cursor-pointer overflow-hidden"
           >
-            <motion.div
-              className="h-full bg-primary rounded-full"
-              style={{ width: `${progress}%` }}
-              transition={{ duration: 0.1 }}
+            <div
+              className="h-full origin-left bg-primary rounded-full"
+              // scaleX instead of width: the bar moves on the compositor.
+              style={{ transform: `scaleX(${progress / 100})` }}
             />
           </div>
           <div className="flex justify-between text-[10px] text-muted-foreground font-medium">

@@ -46,7 +46,7 @@ export function Header({ title }: HeaderProps) {
       <div className="ml-auto flex items-center gap-3">
         <Button
           variant="outline"
-          className="relative h-10 w-10 p-0 xl:h-10 xl:w-72 xl:justify-start xl:px-4 xl:py-2 border-border/50 bg-secondary/30 hover:bg-secondary/50 hover:border-border transition-all duration-200"
+          className="relative h-10 w-10 p-0 xl:h-10 xl:w-72 xl:justify-start xl:px-4 xl:py-2 border-border/50 bg-secondary/30 hover:bg-secondary/50 hover:border-border transition-all duration-(--motion-fast)"
           onClick={() => setPaletteOpen(true)}
           aria-label="Search notes and commands"
         >

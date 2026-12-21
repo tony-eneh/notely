@@ -100,7 +100,7 @@ export function NoteCard({
       >
         <Card
           className={cn(
-            "card-paper group relative overflow-hidden transition-all duration-300 hover:shadow-lg border-border/50 hover:border-primary/20",
+            "card-paper press group relative overflow-hidden duration-(--motion-base) hover:shadow-lg border-border/50 hover:border-primary/20",
             selected && "ring-2 ring-primary/60 border-primary/30",
             checked && "ring-2 ring-primary border-primary/40 bg-primary/5"
           )}
@@ -126,7 +126,7 @@ export function NoteCard({
             </button>
           )}
           {/* Accent Line on Hover */}
-          <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-primary/0 via-primary to-primary/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+          <div className="absolute top-0 left-0 w-full h-0.5 bg-gradient-to-r from-primary/0 via-primary to-primary/0 opacity-0 group-hover:opacity-100 transition-opacity duration-(--motion-base) ease-(--ease-out)" />
           
           <CardHeader className="pb-3 pt-5 px-5">
             <div className="flex items-start justify-between gap-3">
@@ -148,7 +148,7 @@ export function NoteCard({
                     {formatDistanceToNow(new Date(note.updatedAt), { addSuffix: true })}
                   </span>
                 </div>
-                <h3 className="font-display text-lg font-semibold line-clamp-1 text-foreground group-hover:text-primary transition-colors duration-200">
+                <h3 className="font-display text-lg font-semibold line-clamp-1 text-foreground group-hover:text-primary transition-colors duration-(--motion-fast)">
                   <Highlight text={note.title || "Untitled"} query={highlight} />
                 </h3>
               </div>
@@ -162,7 +162,7 @@ export function NoteCard({
                       // Hover-only reveal hides it on touch screens, where
                       // there is no hover, so always show it there. Also keep
                       // it visible while focused or open.
-                      className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100 transition-all duration-200 text-muted-foreground hover:text-foreground"
+                      className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100 transition-all duration-(--motion-fast) text-muted-foreground hover:text-foreground"
                     >
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>

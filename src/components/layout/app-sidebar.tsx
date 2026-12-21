@@ -18,6 +18,7 @@ import {
   MessageCircleQuestion,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { TRANSITION } from "@/lib/motion";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -317,7 +318,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                         asChild
                         isActive={isActive}
                         className={cn(
-                          "relative px-3 py-2.5 transition-all duration-200",
+                          "relative px-3 py-2.5 transition-colors duration-(--motion-fast)",
                           isActive && "bg-sidebar-accent sidebar-item-active",
                           item.filter === null && dropHighlight(UNFILED)
                         )}
@@ -411,7 +412,7 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                         >
                           <motion.div
                             animate={{ rotate: expandedFolders.has(folder.id) ? 90 : 0 }}
-                            transition={{ duration: 0.2 }}
+                            transition={TRANSITION.fast}
                           >
                             <ChevronRight className="h-3.5 w-3.5 text-sidebar-foreground/40" />
                           </motion.div>
@@ -444,7 +445,8 @@ export function AppSidebar({ folders = [] }: AppSidebarProps) {
                             initial={{ height: 0, opacity: 0 }}
                             animate={{ height: "auto", opacity: 1 }}
                             exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.2 }}
+                            transition={TRANSITION.base}
+                            className="overflow-hidden"
                           >
                             <SidebarMenuSub>
                               {folder.children.map((child) => (
