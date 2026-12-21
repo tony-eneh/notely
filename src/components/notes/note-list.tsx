@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { isOverlayOpen, isTypingTarget } from "@/lib/shortcuts";
 import { clearQueuedSync, useOnline, useQueuedSync } from "@/hooks/use-online";
 import { AnimatePresence, motion } from "motion/react";
+import { TRANSITION, staggerDelay } from "@/lib/motion";
 import { Feather, Plus } from "lucide-react";
 import Link from "next/link";
 
@@ -281,9 +282,9 @@ export function NoteList({
     return (
       <motion.div
         className="flex flex-col items-center justify-center py-20 text-center"
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
+        transition={TRANSITION.slow}
       >
         <div className="rounded-2xl bg-primary/5 p-6 mb-6 ring-1 ring-primary/10">
           <Feather className="h-10 w-10 text-primary" />
@@ -334,15 +335,14 @@ export function NoteList({
           {notes.map((note, index) => (
             <motion.div
               key={note.id}
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={{ 
-                duration: 0.3, 
-                // Stagger the first screenful only: with an uncapped delay
-                // the 100th card took five seconds to appear.
-                delay: Math.min(index, 12) * 0.03,
-                ease: "easeOut"
+              exit={{ opacity: 0, scale: 0.98, transition: TRANSITION.fast }}
+              transition={{
+                ...TRANSITION.base,
+                // Stagger the first few cards only (capped), so a long list
+                // never makes the reader wait.
+                delay: staggerDelay(index),
               }}
             >
               <NoteCard

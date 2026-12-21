@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { MotionProvider } from "@/components/motion";
 import "./globals.css";
 
 const playfair = Playfair_Display({
@@ -61,10 +62,12 @@ export default function RootLayout({
           signUpFallbackRedirectUrl="/notes"
         >
           <ThemeProvider>
-            <TooltipProvider delayDuration={0}>
-              {children}
-              <Toaster position="bottom-right" richColors />
-            </TooltipProvider>
+            <MotionProvider>
+              <TooltipProvider delayDuration={0}>
+                {children}
+                <Toaster position="bottom-right" richColors />
+              </TooltipProvider>
+            </MotionProvider>
           </ThemeProvider>
           <ServiceWorkerRegister />
         </ClerkProvider>

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ArrowRight, Feather, Sparkles, FileText, Search } from "lucide-react";
 
 import { JoypinnessCredit } from "@/components/joypinness-credit";
+import { Reveal, Stagger } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 
 export default async function HomePage() {
@@ -38,7 +39,7 @@ export default async function HomePage() {
 
       {/* Hero */}
       <main className="flex-1">
-        <section className="container mx-auto px-6 md:px-8 flex flex-col items-center justify-center gap-6 py-28 text-center md:py-36">
+        <section className="motion-hero container mx-auto px-6 md:px-8 flex flex-col items-center justify-center gap-6 py-28 text-center md:py-36">
           <div className="flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-sm text-primary font-medium">
             <Sparkles className="h-3.5 w-3.5" />
             <span>AI-Powered Writing</span>
@@ -68,7 +69,7 @@ export default async function HomePage() {
 
         {/* Features */}
         <section className="container mx-auto px-6 md:px-8 py-28">
-          <div className="text-center mb-20">
+          <Reveal className="text-center mb-20">
             <p className="text-[11px] uppercase tracking-[0.2em] text-primary font-medium mb-4">Features</p>
             <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl mb-4 text-foreground">
               Designed for thoughtful writing
@@ -76,10 +77,10 @@ export default async function HomePage() {
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
               Every feature crafted to enhance your creative process
             </p>
-          </div>
-          <div className="grid gap-6 md:grid-cols-3">
-            <div className="card-paper group rounded-2xl border border-border/50 p-8 transition-all duration-300 hover:shadow-xl hover:border-primary/20">
-              <div className="mb-6 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/20 text-primary transition-transform duration-300 group-hover:scale-110">
+          </Reveal>
+          <Stagger className="grid gap-6 md:grid-cols-3">
+            <div className="card-paper group rounded-2xl border border-border/50 p-8 transition-[box-shadow,border-color] duration-(--motion-base) ease-(--ease-out) hover:shadow-xl hover:border-primary/20">
+              <div className="mb-6 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/20 text-primary transition-transform duration-(--motion-base) ease-(--ease-out) group-hover:scale-105">
                 <Sparkles className="h-6 w-6" />
               </div>
               <h3 className="font-display mb-3 text-xl font-semibold text-foreground">AI Autocomplete</h3>
@@ -87,8 +88,8 @@ export default async function HomePage() {
                 Let AI continue your thoughts naturally. Pause typing and watch your ideas expand.
               </p>
             </div>
-            <div className="card-paper group rounded-2xl border border-border/50 p-8 transition-all duration-300 hover:shadow-xl hover:border-primary/20">
-              <div className="mb-6 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/20 text-primary transition-transform duration-300 group-hover:scale-110">
+            <div className="card-paper group rounded-2xl border border-border/50 p-8 transition-[box-shadow,border-color] duration-(--motion-base) ease-(--ease-out) hover:shadow-xl hover:border-primary/20">
+              <div className="mb-6 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/20 text-primary transition-transform duration-(--motion-base) ease-(--ease-out) group-hover:scale-105">
                 <FileText className="h-6 w-6" />
               </div>
               <h3 className="font-display mb-3 text-xl font-semibold text-foreground">Smart Summaries</h3>
@@ -96,8 +97,8 @@ export default async function HomePage() {
                 Instant AI summaries of your notes. Perfect for quick reviews and sharing key insights.
               </p>
             </div>
-            <div className="card-paper group rounded-2xl border border-border/50 p-8 transition-all duration-300 hover:shadow-xl hover:border-primary/20">
-              <div className="mb-6 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/20 text-primary transition-transform duration-300 group-hover:scale-110">
+            <div className="card-paper group rounded-2xl border border-border/50 p-8 transition-[box-shadow,border-color] duration-(--motion-base) ease-(--ease-out) hover:shadow-xl hover:border-primary/20">
+              <div className="mb-6 inline-flex h-14 w-14 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/20 text-primary transition-transform duration-(--motion-base) ease-(--ease-out) group-hover:scale-105">
                 <Search className="h-6 w-6" />
               </div>
               <h3 className="font-display mb-3 text-xl font-semibold text-foreground">Semantic Search</h3>
@@ -105,12 +106,12 @@ export default async function HomePage() {
                 Find notes by meaning, not just keywords. AI understands what you&apos;re looking for.
               </p>
             </div>
-          </div>
+          </Stagger>
         </section>
 
         {/* CTA */}
         <section className="border-t border-border/40 bg-muted/30">
-          <div className="container mx-auto px-6 md:px-8 py-28 text-center">
+          <Reveal className="container mx-auto px-6 md:px-8 py-28 text-center">
             <p className="text-[11px] uppercase tracking-[0.2em] text-primary font-medium mb-4">Get Started</p>
             <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl mb-4 text-foreground">
               Begin your writing journey
@@ -124,7 +125,7 @@ export default async function HomePage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
-          </div>
+          </Reveal>
         </section>
       </main>
 

@@ -16,7 +16,6 @@ import {
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
-import { motion } from "motion/react";
 
 import { useNotes, type NoteSort } from "@/hooks/use-notes";
 import { NoteList } from "@/components/notes";
@@ -115,13 +114,8 @@ export default function NotesPage() {
 
   return (
     <div className="px-6 md:px-10 lg:px-16 py-8 max-w-7xl mx-auto">
-      {/* Page Header */}
-      <motion.div 
-        className="flex items-start justify-between mb-10"
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-      >
+      {/* Page Header (the page itself fades in via the dashboard template) */}
+      <div className="flex items-start justify-between mb-10">
         <div>
           <div className="flex items-center gap-3 mb-2">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 ring-1 ring-primary/20">
@@ -177,7 +171,7 @@ export default function NotesPage() {
             </Link>
           </Button>
         )}
-      </motion.div>
+      </div>
 
       {error && (
         <div className="mb-6 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
