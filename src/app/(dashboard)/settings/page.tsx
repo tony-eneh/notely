@@ -1,7 +1,8 @@
 "use client";
 
 import { UserProfile } from "@clerk/nextjs";
-import { Bell, BellRing, FileDown, Keyboard, Loader2, Monitor, Moon, Palette, Settings, Sun } from "lucide-react";
+import { Bell, BellRing, FileDown, Keyboard, Loader2, Monitor, Moon, Palette, Settings, ShieldCheck, Sun } from "lucide-react";
+import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { usePush } from "@/hooks/use-push";
@@ -159,6 +160,16 @@ export default function SettingsPage() {
           </div>
           {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
           <p className="mt-2 text-xs text-muted-foreground">Status: {status}</p>
+        </Section>
+
+        <Section
+          icon={ShieldCheck}
+          title="Privacy and cookies"
+          description="What Notely collects, and where to change your cookie choice."
+        >
+          <Button asChild variant="outline">
+            <Link href="/privacy#cookies">Privacy</Link>
+          </Button>
         </Section>
       </div>
 
