@@ -197,6 +197,8 @@ export function NoteEditorClient({
 
   // The template a new note started from, reported with note_created.
   const templateUsed = useRef<string | undefined>(undefined);
+  // Voice recordings go into the content as blocks, not the legacy audioUrl.
+  const recordedVoice = useRef(false);
 
   const { noteId, status, isDirty, markDirty, saveNow, discard } = useNoteAutosave({
     initialNoteId: note?.id,
@@ -216,7 +218,7 @@ export function NoteEditorClient({
       track("note_created", {
         source: "editor",
         template: templateUsed.current,
-        has_audio: Boolean(audioUrl),
+        has_audio: Boolean(audioUrl) || recordedVoice.current,
         tag_count: tags.length,
         in_collection: Boolean(folderId),
       });
@@ -696,6 +698,7 @@ export function NoteEditorClient({
     audioSize: number;
     audioDuration: number | null;
   }) => {
+    recordedVoice.current = true;
     track("voice_note_recorded", {
       duration_s: data.audioDuration == null ? undefined : Math.round(data.audioDuration),
       size_kb: Math.round(data.audioSize / 1024),

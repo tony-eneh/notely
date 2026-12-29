@@ -43,6 +43,8 @@ export function useConsent(): Consent {
 
 let started = false;
 
+const SITE_TAGS = { site: "notely", surface: "web" } as const;
+
 export function initAnalytics() {
   if (!KEY || started) return;
   started = true;
@@ -68,10 +70,16 @@ export function initAnalytics() {
       maskTextSelector: "*",
       maskTextFn: (text) => maskReplayText(text, location.pathname),
     },
-    before_send: (event) => (event ? scrubEvent(event, location.pathname, location.origin) : event),
+    before_send: (event) => {
+      if (!event) return event;
+      // Declining switches PostHog to memory-only storage, which drops
+      // registered properties, so the tags are also set on every event here.
+      event.properties = { ...event.properties, ...SITE_TAGS };
+      return scrubEvent(event, location.pathname, location.origin);
+    },
   });
   // One PostHog project holds every Joypinness site and product; tag this one.
-  posthog.register({ site: "notely", surface: "web" });
+  posthog.register(SITE_TAGS);
   setConsentState(posthog.get_explicit_consent_status());
 }
 
@@ -118,7 +126,14 @@ export function identify(userId: string, signedUpAt?: Date | null) {
 
 /** Forgets the account on sign-out, so the next person on this browser starts fresh. */
 export function resetIdentity() {
-  if (KEY && started) posthog.reset();
+  if (!KEY || !started) return;
+  // reset() also forgets the cookie answer, which would silently stop capture
+  // (cookieless "pending") without showing the notice again: put it back.
+  const answer = posthog.get_explicit_consent_status();
+  posthog.reset();
+  if (answer === "granted") posthog.opt_in_capturing({ captureEventName: false });
+  else if (answer === "denied") posthog.opt_out_capturing();
+  posthog.register(SITE_TAGS);
 }
 
 /** True when this browser was identified as an account earlier (e.g. before a sign-out reload). */

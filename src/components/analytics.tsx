@@ -26,11 +26,20 @@ function Pageviews() {
   const pathname = usePathname();
   const params = useSearchParams();
   const query = params.toString();
+  // Wait for Clerk, so Identity (rendered first) has identified or reset the
+  // visitor before the page is counted, and the pageview lands on the right person.
+  const { isLoaded } = useAuth();
+  const lastSent = useRef<string | null>(null);
   useEffect(() => {
+    if (!isLoaded) return;
     initAnalytics();
+    const url = `${location.origin}${pathname}${query ? `?${query}` : ""}`;
+    // Clerk reports isLoaded false and true again while it switches sessions.
+    if (url === lastSent.current) return;
+    lastSent.current = url;
     // Search text and tag names are redacted from URLs before sending.
-    trackPageview(`${location.origin}${pathname}${query ? `?${query}` : ""}`);
-  }, [pathname, query]);
+    trackPageview(url);
+  }, [isLoaded, pathname, query]);
   return null;
 }
 
@@ -132,8 +141,8 @@ export function Analytics() {
   if (!analyticsEnabled) return null;
   return (
     <Suspense fallback={null}>
-      <Pageviews />
       <Identity />
+      <Pageviews />
       <CookieNotice />
     </Suspense>
   );

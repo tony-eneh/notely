@@ -19,14 +19,14 @@ export function isPublicPath(path: string): boolean {
   );
 }
 
-/** Query params that carry typed text: the search box and tag names. */
+/** Query params that carry typed text: the search box and tag names. Clerk's `__clerk*` params are redacted too. */
 const TYPED_PARAMS = ["q", "tag"];
 
 /** Share links are secrets: anyone holding one can read the note. */
 const SHARE_PATH = /^\/(api\/)?s\/[^/]+/;
 
 /**
- * Removes typed text and share tokens from a URL or path. Leaves campaign
+ * Removes typed text, share tokens and Clerk tickets from a URL or path. Leaves campaign
  * tags (utm_*), ids and choices (filter, folderId, ai) alone. Anything that
  * does not parse as a URL is returned unchanged.
  */
@@ -45,6 +45,13 @@ export function sanitizeUrl(value: string, origin = "http://localhost"): string 
   }
   for (const key of TYPED_PARAMS) {
     if (url.searchParams.has(key)) {
+      url.searchParams.set(key, "redacted");
+      changed = true;
+    }
+  }
+  // Clerk's sign-in tickets and handshake params are credentials.
+  for (const key of [...url.searchParams.keys()]) {
+    if (key.startsWith("__clerk")) {
       url.searchParams.set(key, "redacted");
       changed = true;
     }

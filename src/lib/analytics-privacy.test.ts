@@ -29,6 +29,12 @@ describe("sanitizeUrl", () => {
     expect(out).not.toContain("secret");
   });
 
+  it("redacts Clerk sign-in tickets", () => {
+    const out = sanitizeUrl(`${ORIGIN}/sign-in?__clerk_ticket=eyJabc&redirect_url=%2Fnotes`, ORIGIN);
+    expect(out).not.toContain("eyJabc");
+    expect(new URL(out).searchParams.get("redirect_url")).toBe("/notes");
+  });
+
   it("hides share tokens", () => {
     expect(sanitizeUrl(`${ORIGIN}/s/AbC123xyz`, ORIGIN)).toBe(`${ORIGIN}/s/:token`);
     expect(sanitizeUrl("/api/s/AbC123xyz/images/k.png", ORIGIN)).toBe("/api/s/:token/images/k.png");
