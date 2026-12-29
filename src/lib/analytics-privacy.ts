@@ -99,6 +99,25 @@ export function scrubEvent<T extends { properties?: Props; $set?: Props; $set_on
   if (props) {
     scrubUrls(props.$set as Props | undefined, origin);
     scrubUrls(props.$set_once as Props | undefined, origin);
+    for (const [key, value] of Object.entries(props)) {
+      // Web vitals carry their own copy of the page URL.
+      if (/^\$web_vitals_.+_event$/.test(key) && value && typeof value === "object") {
+        const vital = value as Props;
+        scrubUrls(vital, origin);
+        if (typeof vital.navigationURL === "string") {
+          vital.navigationURL = sanitizeUrl(vital.navigationURL, origin);
+        }
+      }
+    }
+    // Replay meta records (rrweb type 4) hold the page URL as href.
+    if (Array.isArray(props.$snapshot_data)) {
+      for (const item of props.$snapshot_data as Array<Props | null>) {
+        const data = item?.data as Props | undefined;
+        if (item?.type === 4 && typeof data?.href === "string") {
+          data.href = sanitizeUrl(data.href, origin);
+        }
+      }
+    }
     if (!isPublicPath(path)) {
       delete props.title;
       delete props.$title;

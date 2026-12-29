@@ -76,6 +76,30 @@ describe("scrubEvent", () => {
     scrubEvent(event, "/", ORIGIN);
     expect(event.properties.title).toBe("Notely");
   });
+
+  it("cleans Clerk tickets and share tokens from web vitals and replay hrefs", () => {
+    const event = {
+      properties: {
+        $web_vitals_LCP_event: {
+          $current_url: `${ORIGIN}/notes?__clerk_ticket=secret`,
+          navigationURL: `${ORIGIN}/sign-in?__clerk_ticket=secret`,
+        },
+        $snapshot_data: [
+          { type: 4, data: { href: `${ORIGIN}/s/tok?__clerk_ticket=secret` } },
+          { type: 3, data: { href: "untouched" } },
+          null,
+        ],
+      },
+    };
+    scrubEvent(event, "/notes", ORIGIN);
+    const vital = event.properties.$web_vitals_LCP_event;
+    expect(vital.$current_url).toBe(`${ORIGIN}/notes?__clerk_ticket=redacted`);
+    expect(vital.navigationURL).toBe(`${ORIGIN}/sign-in?__clerk_ticket=redacted`);
+    const [meta, other] = event.properties.$snapshot_data as Array<{ data: { href: string } }>;
+    expect(meta.data.href).toBe(`${ORIGIN}/s/:token?__clerk_ticket=redacted`);
+    expect(other.data.href).toBe("untouched");
+    expect(JSON.stringify(event)).not.toContain("secret");
+  });
 });
 
 describe("maskReplayText", () => {
