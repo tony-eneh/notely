@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 
 interface NoteActionsMenuProps {
   /** Undefined until a new note has been saved once. */
@@ -124,6 +125,7 @@ export function NoteActionsMenu({
       const response = await fetch(`/api/notes/${noteId}/duplicate`, { method: "POST" });
       if (!response.ok) throw new Error();
       const copy = await response.json();
+      track("note_created", { source: "duplicate" });
       toast(`Created “${copy.title}”`);
       onDuplicated?.(copy.id);
     } catch {

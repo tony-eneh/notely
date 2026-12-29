@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Note } from "@/types";
 import { NOTES_CHANGED_EVENT } from "@/components/folders/folders-context";
+import { track } from "@/lib/analytics";
 
 const UNDO_WINDOW_MS = 5000;
 // Notes per page in the list; more load as you scroll.
@@ -368,6 +369,7 @@ export function useNotes(options: NotesQuery = {}) {
       const response = await fetch(`/api/notes/${id}/duplicate`, { method: "POST" });
       if (!response.ok) throw new Error();
       const copy: Note = await response.json();
+      track("note_created", { source: "duplicate" });
       // Newest first, which is where the list's updatedAt order puts it.
       setNotes((prev) => [copy, ...prev]);
       router.refresh();

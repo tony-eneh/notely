@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { track } from "@/lib/analytics";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +39,8 @@ export function ShareButton({ noteId, shareToken, onShareTokenChange }: ShareDia
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error();
       onShareTokenChange(data.shareToken ?? null);
+      // The note id only; the link itself is a secret.
+      track(shared ? "note_shared" : "note_unshared", { note_id: noteId });
       if (!shared) toast("Link turned off. Anyone with the old link now sees nothing.");
     } catch {
       toast.error(shared ? "Couldn't create a link" : "Couldn't turn the link off");
