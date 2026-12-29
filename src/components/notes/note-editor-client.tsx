@@ -48,6 +48,7 @@ import { ShareButton } from "./share-dialog";
 import { ReminderButton } from "./reminder-button";
 import { VersionHistoryDialog } from "./version-history-dialog";
 import { NOTE_TEMPLATES, type NoteTemplate } from "@/lib/templates";
+import { track } from "@/lib/analytics";
 import type { PlateEditorHandle } from "@/components/editor/plate-editor";
 
 // Plate's NodeIdPlugin stamps random ids onto nodes, so a server render never
@@ -194,6 +195,9 @@ export function NoteEditorClient({
   const plainText = useMemo(() => extractPlainText(content), [content]);
   const wordCount = useMemo(() => plainText.split(/\s+/).filter(Boolean).length, [plainText]);
 
+  // The template a new note started from, reported with note_created.
+  const templateUsed = useRef<string | undefined>(undefined);
+
   const { noteId, status, isDirty, markDirty, saveNow, discard } = useNoteAutosave({
     initialNoteId: note?.id,
     draft: {
@@ -208,6 +212,14 @@ export function NoteEditorClient({
     },
     onCreated: (id) => {
       countsChanged.current = true;
+      // Counts and choices only: never the title or text.
+      track("note_created", {
+        source: "editor",
+        template: templateUsed.current,
+        has_audio: Boolean(audioUrl),
+        tag_count: tags.length,
+        in_collection: Boolean(folderId),
+      });
       // Swap the URL without a navigation: routing to /notes/[id] would mount
       // a fresh editor mid-sentence and drop whatever was typed meanwhile.
       window.history.replaceState(null, "", `/notes/${id}`);
@@ -480,6 +492,7 @@ export function NoteEditorClient({
   // Templates are offered only on a brand-new note that is still empty.
   const showTemplates = isNew && !noteId && !title && !plainText;
   const applyTemplate = (template: NoteTemplate) => {
+    templateUsed.current = template.id;
     const blocks = template.content();
     setTitle(template.title());
     setContent(blocks);
@@ -683,6 +696,11 @@ export function NoteEditorClient({
     audioSize: number;
     audioDuration: number | null;
   }) => {
+    track("voice_note_recorded", {
+      duration_s: data.audioDuration == null ? undefined : Math.round(data.audioDuration),
+      size_kb: Math.round(data.audioSize / 1024),
+      new_note: !noteId,
+    });
     // The recording goes into the note as a block, followed by its
     // transcript, so a note can hold any number of recordings.
     const transcript = data.transcription
@@ -1006,7 +1024,7 @@ export function NoteEditorClient({
               }
             }}
             placeholder="Untitled"
-            className="text-3xl md:text-[2.5em] font-bold border-none shadow-none px-0 mb-2 focus-visible:ring-0 placeholder:text-muted-foreground/30 bg-transparent h-auto py-1 leading-tight"
+            className="ph-no-capture text-3xl md:text-[2.5em] font-bold border-none shadow-none px-0 mb-2 focus-visible:ring-0 placeholder:text-muted-foreground/30 bg-transparent h-auto py-1 leading-tight"
           />
 
           <TagInput value={tags} onChange={handleTagsChange} />
@@ -1063,14 +1081,16 @@ export function NoteEditorClient({
             </div>
           )}
 
-          {/* Editor */}
-          <PlateEditor
-            key={editorVersion}
-            handleRef={editorHandle}
-            initialValue={content}
-            onChange={handleContentChange}
-            onSave={handleSave}
-          />
+          {/* Editor. ph-no-capture keeps it out of session replays and click events. */}
+          <div className="ph-no-capture">
+            <PlateEditor
+              key={editorVersion}
+              handleRef={editorHandle}
+              initialValue={content}
+              onChange={handleContentChange}
+              onSave={handleSave}
+            />
+          </div>
 
           <Backlinks noteId={noteId} />
 
