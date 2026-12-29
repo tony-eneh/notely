@@ -141,6 +141,12 @@ export default async function HomePage() {
           <p className="text-sm text-muted-foreground">
             &copy; {new Date().getFullYear()} Notely. Crafted with care.
           </p>
+          <Link
+            href="/privacy"
+            className="inline-flex min-h-[44px] items-center text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Privacy
+          </Link>
           <JoypinnessCredit />
         </div>
       </footer>

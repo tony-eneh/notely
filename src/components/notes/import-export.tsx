@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { markdownToPlate } from "@/lib/markdown";
+import { track } from "@/lib/analytics";
 
 const MAX_IMPORT_BYTES = 900_000; // stays under the API's content size limit
 
@@ -35,6 +36,7 @@ export function ImportExport() {
           }),
         });
         if (!response.ok) throw new Error();
+        track("note_created", { source: "import" });
         imported++;
       } catch {
         failed.push(file.name);
